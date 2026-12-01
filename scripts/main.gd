@@ -47,10 +47,10 @@ func _create_world() -> void:
 
 func _create_camera() -> void:
     camera = Camera3D.new()
-    camera.position = Vector3(0.0, 8.6, 10.8)
-    camera.fov = 43.0
+    camera.position = Vector3(0.0, 13.8, 0.0)
+    camera.fov = 39.0
     add_child(camera)
-    camera.look_at(Vector3(0.0, 0.8, 0.0), Vector3.UP)
+    camera.look_at(Vector3(0.0, 0.95, 0.0), Vector3(0.0, 0.0, -1.0))
     camera.current = true
 
 func _create_ui() -> void:
@@ -143,7 +143,7 @@ func _build_game_overlay() -> void:
     for child in game_root.get_children():
         child.queue_free()
     var background := ColorRect.new()
-    background.color = Color(0.015, 0.025, 0.035, 0.78)
+    background.color = Color(0.015, 0.025, 0.035, 0.18)
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     game_root.add_child(background)
     var margin := MarginContainer.new()
@@ -194,6 +194,8 @@ func _refresh_game() -> void:
     for child in game_content.get_children():
         child.queue_free()
     var s: Dictionary = controller.state
+    if is_instance_valid(active_table):
+        active_table.render_state(s, active_mode)
     if s.is_empty():
         return
     var phase := str(s.get("phase", ""))
