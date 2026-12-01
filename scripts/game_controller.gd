@@ -227,11 +227,11 @@ func ai_play_hokm_card() -> void:
     var best_score := -999
     for i in range(legal.size()):
         var card: PlayingCard = legal[i]
-        var score := card.rank
+        var score := Hokm.rank_strength(card.rank)
         if not state.trick_cards.is_empty() and card.suit == str(state.trump):
             score += 16
         if difficulty == "easy":
-            score = -card.rank
+            score = -Hokm.rank_strength(card.rank)
         elif difficulty == "hard":
             score += _partner_or_winner_bonus(card, player)
         if score > best_score:
@@ -247,7 +247,7 @@ func _partner_or_winner_bonus(card: PlayingCard, player: int) -> int:
     var lead_card: PlayingCard = state.trick_cards[0].card
     var lead_player := int(state.trick_cards[0].player)
     var same_team := (player % 2) == (lead_player % 2)
-    if same_team and card.rank < lead_card.rank:
+    if same_team and Hokm.rank_strength(card.rank) < Hokm.rank_strength(lead_card.rank):
         return -10
     return 3
 
