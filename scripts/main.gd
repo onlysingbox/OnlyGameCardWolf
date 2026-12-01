@@ -365,7 +365,12 @@ func _start_next_hokm_hand() -> void:
         controller.start_next_hokm_hand()
 
 func _on_game_finished(result: Dictionary) -> void:
-    if result.has("team_scores"):
+    if result.has("match_hands_won"):
+        var winner_name := "بازیکن اول" if int(result.winner) == 0 else "بازیکن دوم"
+        if int(active_mode.players) == 4:
+            winner_name = "تیم اول" if int(result.winner) == 0 else "تیم دوم"
+        result_label.text = "برنده مسابقه هفت‌دستی: %s | نتیجه: %s" % [winner_name, str(result.match_hands_won)]
+    elif result.has("team_scores"):
         result_label.text = "امتیاز تیم‌ها: %s" % str(result.team_scores)
     elif result.has("team_a"):
         result_label.text = "نتیجه حکم: تیم اول %d - تیم دوم %d" % [int(result.team_a), int(result.team_b)]
