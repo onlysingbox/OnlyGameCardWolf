@@ -94,7 +94,7 @@ static func play_card(state: Dictionary, player: int, card_index: int, selected_
             state.captured[player].append(c)
             state.table.erase(c)
         state.last_capture_player = player
-        if state.table.is_empty() and played.rank != 11 and state.deal_number < 3:
+        if state.table.is_empty() and played.rank != 11 and not state.stock.is_empty():
             state.surs[player] += 1
     else:
         state.table.append(played)
