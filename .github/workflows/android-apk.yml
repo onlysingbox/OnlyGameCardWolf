@@ -50,42 +50,46 @@ jobs:
           test -s /tmp/godot-templates/templates/android_debug.apk
           test -s /tmp/godot-templates/templates/android_release.apk
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
-      - name: Configure Android SDK, Java and debug signing
+      - name: Install official Android SDK and configure Godot
         shell: bash
         run: |
           set -euo pipefail
-          echo "HOME=$HOME"
-          test "$HOME" = "/github/home"
-          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/keystores"
+          ANDROID_SDK_ROOT="/opt/android-sdk"
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          curl -fL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/android-cmdline-tools.zip
+          mkdir -p /tmp/android-cmdline-tools
+          unzip -q /tmp/android-cmdline-tools.zip -d /tmp/android-cmdline-tools
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          cp -a /tmp/android-cmdline-tools/cmdline-tools/. "$ANDROID_SDK_ROOT/cmdline-tools/latest/"
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
+          set -o pipefail
+          sdkmanager --sdk_root="$ANDROID_SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
           JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/keystores"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
-          export/android/android_sdk_path = "/usr/lib/android-sdk"
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
-          if [ ! -s "$HOME/.local/share/godot/keystores/debug.keystore" ]; then
-            keytool -genkeypair -v -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-          fi
+          keytool -genkeypair -v -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          test -x "$ANDROID_SDK_ROOT/platform-tools/adb"
+          test -x "$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner"
+          test -d "$ANDROID_SDK_ROOT/ndk/23.2.8568313"
+          test -d "$ANDROID_SDK_ROOT/cmake/3.10.2.4988404"
           test -s "$HOME/.local/share/godot/keystores/debug.keystore"
-          keytool -list -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey
-          test -s "$HOME/.config/godot/editor_settings-4.tres"
-          grep -F \"/usr/lib/android-sdk\" "$HOME/.config/godot/editor_settings-4.tres"
-          grep -F "$JAVA_HOME" "$HOME/.config/godot/editor_settings-4.tres"
-          test -d "$HOME/.local/share/godot/export_templates/4.3.stable"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           echo "JAVA_HOME=$JAVA_HOME"
-          echo "ANDROID_SDK_ROOT=/usr/lib/android-sdk"
-      - name: Install Android SDK components required by Godot
-        shell: bash
-        run: |
-          set -euo pipefail
-          set +o pipefail
-          yes | sdkmanager --sdk_root="/usr/lib/android-sdk" --licenses >/dev/null || true
-          set -o pipefail
-          sdkmanager --sdk_root="/usr/lib/android-sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-33" "build-tools;33.0.2"
-          test -d /usr/lib/android-sdk/platforms/android-34
-          test -d /usr/lib/android-sdk/build-tools/34.0.0
+          find "$ANDROID_SDK_ROOT" -maxdepth 3 -type d | sort | head -80
       - name: Import Godot project and print diagnostics
         shell: bash
         run: |
@@ -99,7 +103,7 @@ jobs:
           echo "Export preset:"
           cat export_presets.cfg
           echo "Android SDK:"
-          ls -la /usr/lib/android-sdk/platforms
+          ls -la /opt/android-sdk/platforms
           echo "Godot export templates:"
           ls -lh "$HOME/.local/share/godot/export_templates/4.3.stable"
       - name: Export debug APK with diagnostics
