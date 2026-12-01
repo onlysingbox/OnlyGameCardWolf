@@ -94,7 +94,7 @@ static func play_card(state: Dictionary, player: int, card_index: int, selected_
             state.captured[player].append(c)
             state.table.erase(c)
         state.last_capture_player = player
-        if state.table.is_empty() and played.rank != 11 and not state.stock.is_empty():
+        if state.table.is_empty() and played.rank != 11 and not _all_hands_empty(state.hands):
             state.surs[player] += 1
     else:
         state.table.append(played)
@@ -114,6 +114,12 @@ static func deal_next_hands(state: Dictionary) -> Dictionary:
     state.deal_number += 1
     return state
 
+static func _all_hands_empty(hands: Array) -> bool:
+    for hand in hands:
+        if not hand.is_empty():
+            return false
+    return true
+
 static func collect_last_table(state: Dictionary) -> Dictionary:
     if state.last_capture_player >= 0:
         for c in state.table:
@@ -124,7 +130,9 @@ static func collect_last_table(state: Dictionary) -> Dictionary:
 static func score_round(state: Dictionary) -> Array:
     var scores := _zeroes(state.player_count)
     var clubs := _zeroes(state.player_count)
+    var card_counts := _zeroes(state.player_count)
     for p in range(state.player_count):
+        card_counts[p] = state.captured[p].size()
         for c in state.captured[p]:
             if c.suit == "♣": clubs[p] += 1
             if c.rank == 1 or c.rank == 11: scores[p] += 1
@@ -134,9 +142,15 @@ static func score_round(state: Dictionary) -> Array:
     if state.player_count == 2:
         if clubs[0] >= 7: scores[0] += 7
         elif clubs[1] >= 7: scores[1] += 7
+        if card_counts[0] > card_counts[1]: scores[0] += 3
+        elif card_counts[1] > card_counts[0]: scores[1] += 3
     else:
         var team0: int = int(clubs[0]) + int(clubs[2])
         var team1: int = int(clubs[1]) + int(clubs[3])
+        var cards_team0: int = int(card_counts[0]) + int(card_counts[2])
+        var cards_team1: int = int(card_counts[1]) + int(card_counts[3])
         if team0 > team1: scores[0] += 7; scores[2] += 7
         elif team1 > team0: scores[1] += 7; scores[3] += 7
+        if cards_team0 > cards_team1: scores[0] += 3; scores[2] += 3
+        elif cards_team1 > cards_team0: scores[1] += 3; scores[3] += 3
     return scores
