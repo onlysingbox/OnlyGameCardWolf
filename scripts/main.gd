@@ -1,6 +1,7 @@
 extends Node3D
 
 const TableSceneScript = preload("res://scripts/table_scene.gd")
+const ControllerScript = preload("res://scripts/game_controller.gd")
 
 const MODES := [
     {"name":"حکم دونفره", "game":"hokm", "players":2},
@@ -13,8 +14,13 @@ var camera: Camera3D
 var ui_layer: CanvasLayer
 var menu_root: Control
 var game_root: Control
-var status_label: Label
+var game_content: VBoxContainer
 var active_table: Node3D
+var controller: CardGameController
+var selected_discards: Array[int] = []
+var status_label: Label
+var result_label: Label
+var active_mode: Dictionary = {}
 
 func _ready() -> void:
     _create_world()
@@ -32,7 +38,6 @@ func _create_world() -> void:
     environment.ambient_light_energy = 0.65
     world_env.environment = environment
     add_child(world_env)
-
     var key_light := DirectionalLight3D.new()
     key_light.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
     key_light.light_energy = 1.25
@@ -50,44 +55,35 @@ func _create_camera() -> void:
 func _create_ui() -> void:
     ui_layer = CanvasLayer.new()
     add_child(ui_layer)
-
     menu_root = Control.new()
     menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ui_layer.add_child(menu_root)
-
     var dim := ColorRect.new()
-    dim.color = Color(0.025, 0.045, 0.065, 0.92)
+    dim.color = Color(0.025, 0.045, 0.065, 0.94)
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_root.add_child(dim)
-
     var center := CenterContainer.new()
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_root.add_child(center)
-
     var panel := PanelContainer.new()
-    panel.custom_minimum_size = Vector2(460, 540)
+    panel.custom_minimum_size = Vector2(460, 560)
     center.add_child(panel)
-
     var stack := VBoxContainer.new()
     stack.add_theme_constant_override("separation", 14)
     panel.add_child(stack)
-
     var title := Label.new()
     title.text = "ONLY WOLF CARD GAME 3D"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 27)
     stack.add_child(title)
-
     var subtitle := Label.new()
     subtitle.text = "بازی‌خانه سه‌بعدی حکم و چهاربرگ"
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     subtitle.add_theme_font_size_override("font_size", 18)
     stack.add_child(subtitle)
-
     var spacer := Control.new()
-    spacer.custom_minimum_size.y = 12
+    spacer.custom_minimum_size.y = 10
     stack.add_child(spacer)
-
     for mode in MODES:
         var button := Button.new()
         button.text = mode.name
@@ -95,11 +91,9 @@ func _create_ui() -> void:
         button.add_theme_font_size_override("font_size", 21)
         button.pressed.connect(_start_game.bind(mode))
         stack.add_child(button)
-
     var note := Label.new()
-    note.text = "نسخه آزمایشی محیط سه‌بعدی"
+    note.text = "بازی آفلاین در برابر هوش مصنوعی"
     note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    note.add_theme_color_override("font_color", Color("#b7c5d4"))
     stack.add_child(note)
 
     game_root = Control.new()
@@ -114,56 +108,241 @@ func _show_menu() -> void:
 func _start_game(mode: Dictionary) -> void:
     if is_instance_valid(active_table):
         active_table.queue_free()
-
-    var table := TableSceneScript.new()
-    active_table = table
-    add_child(table)
-    table.setup(mode)
-
+    active_mode = mode.duplicate(true)
+    selected_discards.clear()
+    active_table = TableSceneScript.new()
+    add_child(active_table)
+    active_table.setup(mode)
+    controller = ControllerScript.new()
+    add_child(controller)
+    controller.state_changed.connect(_on_state_changed)
+    controller.game_finished.connect(_on_game_finished)
+    controller.start_game(mode, "medium")
     menu_root.visible = false
     game_root.visible = true
-    _build_game_overlay(mode)
+    _build_game_overlay()
+    _refresh_game()
 
-func _build_game_overlay(mode: Dictionary) -> void:
+func _build_game_overlay() -> void:
     for child in game_root.get_children():
         child.queue_free()
+    var background := ColorRect.new()
+    background.color = Color(0.015, 0.025, 0.035, 0.78)
+    background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    game_root.add_child(background)
+    var margin := MarginContainer.new()
+    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    margin.add_theme_constant_override("margin_left", 22)
+    margin.add_theme_constant_override("margin_right", 22)
+    margin.add_theme_constant_override("margin_top", 18)
+    margin.add_theme_constant_override("margin_bottom", 18)
+    game_root.add_child(margin)
+    var outer := VBoxContainer.new()
+    outer.add_theme_constant_override("separation", 12)
+    margin.add_child(outer)
+    var top := HBoxContainer.new()
+    outer.add_child(top)
+    var heading := Label.new()
+    heading.text = str(active_mode.name)
+    heading.add_theme_font_size_override("font_size", 24)
+    top.add_child(heading)
+    var fill := Control.new()
+    fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    top.add_child(fill)
+    var back := Button.new()
+    back.text = "بازگشت به منو"
+    back.pressed.connect(_return_to_menu)
+    top.add_child(back)
+    status_label = Label.new()
+    status_label.add_theme_font_size_override("font_size", 19)
+    outer.add_child(status_label)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    outer.add_child(scroll)
+    game_content = VBoxContainer.new()
+    game_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    game_content.add_theme_constant_override("separation", 12)
+    scroll.add_child(game_content)
+    result_label = Label.new()
+    result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    result_label.add_theme_font_size_override("font_size", 22)
+    outer.add_child(result_label)
 
-    var top_bar := HBoxContainer.new()
-    top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-    top_bar.offset_left = 18
-    top_bar.offset_top = 18
-    top_bar.offset_right = -18
-    top_bar.offset_bottom = 72
-    game_root.add_child(top_bar)
+func _on_state_changed(_new_state: Dictionary) -> void:
+    _refresh_game()
+    call_deferred("_run_ai_until_human")
 
-    var mode_label := Label.new()
-    mode_label.text = mode.name + "  |  میز آزمایشی"
-    mode_label.add_theme_font_size_override("font_size", 22)
-    top_bar.add_child(mode_label)
+func _refresh_game() -> void:
+    if controller == null or game_content == null:
+        return
+    for child in game_content.get_children():
+        child.queue_free()
+    var s: Dictionary = controller.state
+    if s.is_empty():
+        return
+    var phase := str(s.get("phase", ""))
+    var player_count := int(s.get("player_count", int(active_mode.players)))
+    if phase == "choose_trump":
+        status_label.text = "پنج کارت اولیه را بررسی کن و حکم را انتخاب کن."
+        _add_heading("انتخاب خال حکم")
+        for suit in ["♠", "♥", "♦", "♣"]:
+            _add_action_button(suit, _on_trump_selected.bind(suit))
+        _show_human_hand()
+    elif phase == "discard":
+        status_label.text = "سه کارت را برای کنار گذاشتن انتخاب کن. کارت‌های باقی‌مانده وارد مرحله انتخاب از stock می‌شوند."
+        _add_heading("کارت‌های خودت: سه کارت را انتخاب کن")
+        _show_discard_hand()
+        _add_action_button("تأیید کنارگذاری", _confirm_discards, selected_discards.size() != 3)
+    elif phase == "ai_discard":
+        status_label.text = "حریف در حال کنار گذاشتن کارت‌هاست..."
+    elif phase == "stock_draft":
+        if int(s.turn) == 0:
+            status_label.text = "از دو کارت رو شده فقط یکی را بردار؛ کارت دیگر کنار گذاشته می‌شود."
+            var cursor := int(s.stock_cursor)
+            if cursor + 1 < s.stock.size():
+                var first: PlayingCard = s.stock[cursor]
+                var second: PlayingCard = s.stock[cursor + 1]
+                _add_heading("کدام کارت را نگه می‌داری؟")
+                _add_action_button("اول: " + first.label(), _on_draft_choice.bind(true))
+                _add_action_button("دوم: " + second.label(), _on_draft_choice.bind(false))
+        else:
+            status_label.text = "حریف در حال انتخاب از دو کارت است..."
+    elif phase == "play":
+        if str(s.game) == "hokm":
+            status_label.text = "خال حکم: %s | نوبت بازیکن %d" % [str(s.trump), int(s.current_player) + 1]
+            _add_heading("دست تو")
+            _show_human_hand()
+            _add_heading("کارت‌های بازی‌شده در این دور")
+            _show_trick_cards()
+            _add_heading("تعداد دورهای برده‌شده")
+            _add_plain_text(str(s.tricks))
+        else:
+            status_label.text = "نوبت بازیکن %d | کارت‌های وسط را با جمع ۱۱ یا کارت هم‌رتبه بگیر." % (int(s.current_player) + 1)
+            _add_heading("کارت‌های وسط میز")
+            _show_pasur_table()
+            _add_heading("دست تو")
+            _show_human_hand()
+    elif phase == "finished":
+        status_label.text = "بازی تمام شد."
+        _add_heading("نتیجه")
+        _add_plain_text("برای شروع دوباره به منو برگرد.")
 
-    var spacer := Control.new()
-    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    top_bar.add_child(spacer)
+func _add_heading(value: String) -> void:
+    var label := Label.new()
+    label.text = value
+    label.add_theme_font_size_override("font_size", 19)
+    game_content.add_child(label)
 
-    var back_button := Button.new()
-    back_button.text = "بازگشت به منو"
-    back_button.custom_minimum_size = Vector2(160, 48)
-    back_button.pressed.connect(_return_to_menu)
-    top_bar.add_child(back_button)
+func _add_plain_text(value: String) -> void:
+    var label := Label.new()
+    label.text = value
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    game_content.add_child(label)
 
-    var hint := Label.new()
-    hint.text = "چیدمان سه‌بعدی اولیه؛ منطق نوبت و قوانین در مرحله بعد به رابط بازی متصل می‌شود."
-    hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-    hint.offset_left = 20
-    hint.offset_top = -54
-    hint.offset_right = -20
-    hint.offset_bottom = -18
-    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hint.add_theme_color_override("font_color", Color.WHITE)
-    game_root.add_child(hint)
+func _add_action_button(value: String, action: Callable, disabled: bool = false) -> void:
+    var button := Button.new()
+    button.text = value
+    button.custom_minimum_size = Vector2(0, 54)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.disabled = disabled
+    button.pressed.connect(action)
+    game_content.add_child(button)
+
+func _show_human_hand() -> void:
+    var s: Dictionary = controller.state
+    var hand: Array = []
+    if str(s.game) == "pasur":
+        hand = s.hands[0]
+    elif int(s.player_count) == 2:
+        if s.has("hakem_hand"):
+            hand = s.hakem_hand
+        else:
+            hand = s.hakem
+    else:
+        hand = s.hands[0]
+    for i in range(hand.size()):
+        var card: PlayingCard = hand[i]
+        _add_plain_text("%d. %s" % [i + 1, card.label()])
+
+func _show_discard_hand() -> void:
+    var hand: Array = controller.state.hakem_hand
+    for i in range(hand.size()):
+        var selected := selected_discards.has(i)
+        var prefix := "✓ " if selected else ""
+        _add_action_button(prefix + hand[i].label(), _toggle_discard.bind(i))
+
+func _show_trick_cards() -> void:
+    var cards: Array = controller.state.trick_cards
+    if cards.is_empty():
+        _add_plain_text("هنوز کارتی بازی نشده است.")
+        return
+    for entry in cards:
+        _add_plain_text("بازیکن %d: %s" % [int(entry.player) + 1, entry.card.label()])
+
+func _show_pasur_table() -> void:
+    var cards: Array = controller.state.table
+    var labels: Array[String] = []
+    for card in cards:
+        labels.append(card.label())
+    _add_plain_text("   ".join(labels) if not labels.is_empty() else "میز خالی است.")
+
+func _toggle_discard(index: int) -> void:
+    if selected_discards.has(index):
+        selected_discards.erase(index)
+    elif selected_discards.size() < 3:
+        selected_discards.append(index)
+    _refresh_game()
+
+func _confirm_discards() -> void:
+    if controller.discard_hokm_cards(selected_discards):
+        selected_discards.clear()
+
+func _on_trump_selected(suit: String) -> void:
+    controller.choose_trump(suit)
+
+func _on_draft_choice(keep_first: bool) -> void:
+    controller.draft_hokm_card(keep_first)
+
+func _on_hand_card_pressed(index: int) -> void:
+    if str(controller.state.game) == "hokm":
+        controller.play_hokm_card(index)
+    else:
+        controller.play_pasur_card(index)
+
+func _run_ai_until_human() -> void:
+    if controller == null or controller.state.is_empty():
+        return
+    var safety := 0
+    while safety < 64:
+        var s: Dictionary = controller.state
+        var phase := str(s.get("phase", ""))
+        var needs_ai := false
+        if phase == "ai_discard":
+            needs_ai = true
+        elif str(s.get("game", "")) == "hokm" and phase == "stock_draft" and int(s.turn) != 0:
+            needs_ai = true
+        elif phase == "play":
+            needs_ai = int(s.current_player) != 0
+        if not needs_ai:
+            break
+        controller.run_ai_turn()
+        safety += 1
+    _refresh_game()
+
+func _on_game_finished(result: Dictionary) -> void:
+    if result.has("team_scores"):
+        result_label.text = "امتیاز تیم‌ها: %s" % str(result.team_scores)
+    elif result.has("team_a"):
+        result_label.text = "نتیجه حکم: تیم اول %d - تیم دوم %d" % [int(result.team_a), int(result.team_b)]
+    else:
+        result_label.text = "نتیجه: %s" % str(result)
+    _refresh_game()
 
 func _return_to_menu() -> void:
     if is_instance_valid(active_table):
         active_table.queue_free()
+    if is_instance_valid(controller):
+        controller.queue_free()
     active_table = null
+    controller = null
     _show_menu()
