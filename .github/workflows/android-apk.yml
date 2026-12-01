@@ -31,13 +31,18 @@ jobs:
           source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           cp -a "$source_dir"/. .
       - name: Prepare Godot Android export environment
+        shell: bash
         run: |
-          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
+          set -euo pipefail
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable" "$HOME/.config"
+          curl -fL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/godot-templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          test -s /tmp/godot-templates/templates/android_debug.apk
+          test -s /tmp/godot-templates/templates/android_release.apk
+          cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
           if [ -d /root/.config/godot ]; then
             cp -a /root/.config/godot "$HOME/.config/godot"
-          fi
-          if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
-            cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
           fi
           if [ ! -f /root/debug.keystore ]; then
             keytool -genkeypair -v -keystore /root/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
@@ -60,13 +65,26 @@ jobs:
           sdkmanager --sdk_root="/usr/lib/android-sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-33" "build-tools;33.0.2"
           test -d /usr/lib/android-sdk/platforms/android-34
           test -d /usr/lib/android-sdk/build-tools/34.0.0
+      - name: Verify Android export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
+          ls -lh "$HOME/.local/share/godot/export_templates/4.3.stable/android_"*.apk
       - name: Import Godot project and print export diagnostics
+        shell: bash
         run: |
-          godot --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-import.log
+          set -euo pipefail
+          godot --headless --editor --path . --quit --verbose > /tmp/godot-import.log 2>&1 || { cat /tmp/godot-import.log; exit 1; }
+          cat /tmp/godot-import.log
       - name: Export debug APK with diagnostics
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose 2>&1 | tee /tmp/godot-export.log
+          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose > /tmp/godot-export.log 2>&1 || { cat /tmp/godot-export.log; exit 1; }
+          cat /tmp/godot-export.log
           test -s build/OnlyWolfCardGame3D.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
