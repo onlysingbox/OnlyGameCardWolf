@@ -233,7 +233,7 @@ func _refresh_game() -> void:
             _add_heading("تعداد دورهای برده‌شده")
             _add_plain_text(str(s.tricks))
         else:
-            status_label.text = "نوبت بازیکن %d | کارت‌های وسط را با جمع ۱۱ یا کارت هم‌رتبه بگیر." % (int(s.current_player) + 1)
+            status_label.text = "دور %d | نوبت بازیکن %d | امتیاز فعلی: %s" % [int(s.round_number), int(s.current_player) + 1, str(s.total_scores)]
             _add_heading("کارت‌های وسط میز")
             _show_pasur_table()
             _add_heading("دست تو")
