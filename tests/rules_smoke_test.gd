@@ -55,8 +55,21 @@ func _run() -> void:
     var two_pasur := Pasur.initial_deal(deck, 2)
     while not two_pasur.stock.is_empty():
         two_pasur = Pasur.deal_next_hands(two_pasur)
-        var expected := 4
         for hand in two_pasur.hands:
-            assert(hand.size() == expected, "two-player Pasur hands must be dealt evenly")
+            assert(hand.size() == 4, "two-player Pasur hands must be dealt evenly")
+
+    var pasur_table: Array[PlayingCard] = [
+        PlayingCard.new("♠", 2),
+        PlayingCard.new("♦", 3),
+        PlayingCard.new("♥", 12),
+        PlayingCard.new("♣", 13)
+    ]
+    var sum_options: Array = Pasur.capture_options(PlayingCard.new("♣", 6), pasur_table)
+    assert(sum_options.size() == 1, "a six must capture the 2+3 combination")
+    assert(sum_options[0].size() == 2)
+    var jack_options: Array = Pasur.capture_options(PlayingCard.new("♠", 11), pasur_table)
+    assert(jack_options.size() == 1)
+    assert(jack_options[0].size() == 2, "Jack captures number cards but leaves queen and king")
+
     print("RULES_SMOKE_TEST_OK")
     quit(0)
