@@ -24,8 +24,8 @@ static func compare_cards(a: PlayingCard, b: PlayingCard, lead_suit: String, tru
         return false
     return a.suit == lead_suit
 
-static func legal_cards(hand: Array[PlayingCard], lead_suit: String) -> Array[PlayingCard]:
-    var follow: Array[PlayingCard] = []
+static func legal_cards(hand: Array, lead_suit: String) -> Array:
+    var follow: Array = []
     for c in hand:
         if c.suit == lead_suit:
             follow.append(c)
