@@ -7,9 +7,14 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Download source archive (SHA-256 Git repositories compatible)
         env:
@@ -54,4 +59,5 @@ jobs:
         run: godot --headless --editor --path . --quit --verbose
 
       - name: Run card rules smoke tests
-        run: godot --headless --path . --script res://tests/rules_smoke_test.gd
+        timeout-minutes: 3
+        run: timeout 150s godot --headless --path . --script res://tests/rules_smoke_test.gd
