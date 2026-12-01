@@ -3,6 +3,7 @@ extends SceneTree
 const CardScript = preload("res://scripts/card.gd")
 const Hokm = preload("res://scripts/hokm_rules.gd")
 const Pasur = preload("res://scripts/pasur_rules.gd")
+const ControllerScript = preload("res://scripts/game_controller.gd")
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -70,6 +71,37 @@ func _run() -> void:
     var jack_options: Array = Pasur.capture_options(PlayingCard.new("♠", 11), pasur_table)
     assert(jack_options.size() == 1)
     assert(jack_options[0].size() == 2, "Jack captures number cards but leaves queen and king")
+
+    var controller = ControllerScript.new()
+    root.add_child(controller)
+    controller.start_game({"game": "hokm", "players": 2}, "medium")
+    assert(controller.state.phase == "choose_trump")
+    assert(controller.choose_trump("♠"))
+    assert(controller.state.phase == "discard")
+    assert(controller.discard_hokm_cards([0, 1, 2]))
+    controller.ai_discard_hokm_cards()
+    assert(controller.state.phase == "stock_draft")
+    for _i in range(21):
+        if int(controller.state.turn) == 0:
+            assert(controller.draft_hokm_card(true))
+        else:
+            controller.ai_draft_hokm_card()
+    assert(controller.state.phase == "play")
+    assert(controller.state.hakem_hand.size() == 13)
+    assert(controller.state.opponent_hand.size() == 13)
+
+    controller.start_game({"game": "hokm", "players": 4}, "medium")
+    for hand in controller.state.hands:
+        assert(hand.size() == 5)
+    assert(controller.choose_trump("♥"))
+    for hand in controller.state.hands:
+        assert(hand.size() == 13)
+
+    controller.start_game({"game": "pasur", "players": 4}, "hard")
+    assert(controller.state.hands.size() == 4)
+    for hand in controller.state.hands:
+        assert(hand.size() == 4)
+    controller.queue_free()
 
     print("RULES_SMOKE_TEST_OK")
     quit(0)
