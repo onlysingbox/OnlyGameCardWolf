@@ -4,18 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "project.godot"
-      - "export_presets.cfg"
-      - "assets/**"
-      - "scenes/**"
-      - "scripts/**"
-      - ".github/workflows/android-apk.yml"
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -25,55 +23,17 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Download source without git checkout
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Install Godot 4.3 and export templates
         run: |
-          python3 - <<'PY'
-          import os, urllib.request, zipfile
-          url = "https://api.github.com/repos/onlysingbox/OnlyWolfCardGame3D/zipball/refs/heads/main"
-          req = urllib.request.Request(url, headers={
-              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-              "Accept": "application/vnd.github+json",
-              "User-Agent": "OnlyWolfCardGame3D-build"
-          })
-          with urllib.request.urlopen(req, timeout=180) as r, open("/tmp/source.zip", "wb") as f:
-              while chunk := r.read(1024 * 1024):
-                  f.write(chunk)
-          with zipfile.ZipFile("/tmp/source.zip") as z:
-              z.extractall("/tmp/source")
-          PY
-          source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          cp -a "$source_dir"/. .
-          rm -rf /tmp/source /tmp/source.zip
-
-      - name: Install Godot 4.3 and Android export templates
-        run: |
-          python3 - <<'PY'
-          import urllib.request, zipfile, os
-          files = [
-            ("https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip", "/tmp/godot.zip"),
-            ("https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz", "/tmp/templates.tpz")
-          ]
-          for url, path in files:
-              with urllib.request.urlopen(url, timeout=300) as r, open(path, "wb") as f:
-                  while chunk := r.read(1024 * 1024):
-                      f.write(chunk)
-          os.makedirs("/opt/godot", exist_ok=True)
-          with zipfile.ZipFile("/tmp/godot.zip") as z:
-              z.extractall("/opt/godot")
-          os.makedirs("/tmp/godot-templates", exist_ok=True)
-          with zipfile.ZipFile("/tmp/templates.tpz") as z:
-              z.extractall("/tmp/godot-templates")
-          PY
-          GODOT_BIN="$(find /opt/godot -maxdepth 1 -type f -name 'Godot_v4.3*' | head -n 1)"
-          test -n "$GODOT_BIN"
-          chmod +x "$GODOT_BIN"
-          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
-          cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /opt/godot
+          chmod +x /opt/godot/Godot_v4.3-stable_linux.x86_64
+          echo "/opt/godot" >> "$GITHUB_PATH"
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O /tmp/templates.tpz
+          mkdir -p /tmp/templates "$HOME/.local/share/godot/export_templates/4.3.stable"
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          cp /tmp/templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
           test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
-          rm -rf /tmp/godot.zip /tmp/templates.tpz /tmp/godot-templates
 
       - name: Install Android build packages
         run: |
@@ -90,17 +50,16 @@ jobs:
           EOF
           keytool -genkeypair -v -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
 
-      - name: Import project and validate scripts
-        run: |
-          "$GODOT_BIN" --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-import.log
+      - name: Import project
+        run: godot --headless --editor --path . --quit --verbose
 
       - name: Run card rules smoke tests
-        run: "$GODOT_BIN" --headless --path . --script res://tests/rules_smoke_test.gd
+        run: godot --headless --path . --script res://tests/rules_smoke_test.gd
 
       - name: Export Android APK
         run: |
           mkdir -p build
-          "$GODOT_BIN" --headless --editor --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose 2>&1 | tee /tmp/godot-export.log
+          godot --headless --editor --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose
           test -s build/OnlyWolfCardGame3D.apk
           file build/OnlyWolfCardGame3D.apk
 
