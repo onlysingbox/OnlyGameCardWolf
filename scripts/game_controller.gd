@@ -59,7 +59,8 @@ func start_next_hokm_hand() -> bool:
         return false
     var next_number := int(state.match_hand_number) + 1
     var player_count := int(state.player_count)
-    var next_hakem := (int(state.hakem) + 1) % player_count
+    # The human remains the Hakem so the existing human-facing trump UI stays valid.
+    var next_hakem := human_seat
     var deck: Array[PlayingCard] = CardScript.shuffled_deck()
     var wins: Array = state.match_hands_won.duplicate()
     if player_count == 4:
