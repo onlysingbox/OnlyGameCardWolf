@@ -17,12 +17,14 @@ jobs:
     container:
       image: barichello/godot-ci:4.3
     steps:
-      - name: Configure Git for SHA-256 repository
-        run: git config --global init.defaultObjectFormat sha256
-      - name: Checkout
+      - name: Checkout SHA-256 repository
         uses: actions/checkout@v4
         with:
           ref: main
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultObjectFormat
+          GIT_CONFIG_VALUE_0: sha256
       - name: Prepare Godot Android export environment
         run: |
           mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
