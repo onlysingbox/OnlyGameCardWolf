@@ -399,7 +399,7 @@ func _advance_pasur_round() -> void:
                     int(state.total_scores[0]) + int(state.total_scores[2]),
                     int(state.total_scores[1]) + int(state.total_scores[3])
                 ]
-            if max(int(team_scores[0]), int(team_scores[1])) >= Pasur.TARGET_SCORE:
+            if max(int(team_scores[0]), int(team_scores[1])) >= Pasur.TARGET_SCORE and int(team_scores[0]) != int(team_scores[1]):
                 state["phase"] = "finished"
                 game_finished.emit({
                     "round_scores": round_scores,
