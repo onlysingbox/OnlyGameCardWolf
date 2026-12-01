@@ -5,6 +5,50 @@ const Hokm = preload("res://scripts/hokm_rules.gd")
 const Pasur = preload("res://scripts/pasur_rules.gd")
 const ControllerScript = preload("res://scripts/game_controller.gd")
 
+
+func _play_hokm_to_hand_end(controller: CardGameController) -> void:
+    var safety := 0
+    while str(controller.state.get("phase", "")) == "play" and safety < 64:
+        var player := int(controller.state.current_player)
+        if player == 0:
+            var hand: Array = controller.state.hakem_hand if int(controller.state.player_count) == 2 else controller.state.hands[0]
+            var lead := ""
+            if not controller.state.trick_cards.is_empty():
+                lead = controller.state.trick_cards[0].card.suit
+            var legal: Array = Hokm.legal_cards(hand, lead)
+            assert(not legal.is_empty(), "human must always have a legal Hokm card")
+            assert(controller.play_hokm_card(hand.find(legal[0])), "human Hokm play should succeed")
+        else:
+            controller.run_ai_turn()
+        safety += 1
+    assert(safety < 64, "Hokm hand must finish within the card limit")
+    assert(["hand_finished", "finished"].has(str(controller.state.get("phase", ""))), "Hokm hand must reach a finished phase")
+
+func _prepare_two_player_hokm_hand(controller: CardGameController) -> void:
+    assert(controller.choose_trump("♠"))
+    assert(controller.discard_hokm_cards([0, 1, 2]))
+    controller.ai_discard_hokm_cards()
+    var safety := 0
+    while str(controller.state.get("phase", "")) == "stock_draft" and safety < 24:
+        if int(controller.state.turn) == 0:
+            assert(controller.draft_hokm_card(true))
+        else:
+            controller.run_ai_turn()
+        safety += 1
+    assert(str(controller.state.phase) == "play", "two-player Hokm draft must finish with thirteen cards each")
+
+func _play_pasur_round(controller: CardGameController) -> void:
+    var start_round := int(controller.state.round_number)
+    var safety := 0
+    while int(controller.state.get("round_number", start_round)) == start_round and str(controller.state.get("phase", "")) == "play" and safety < 180:
+        if int(controller.state.current_player) == 0:
+            assert(controller.play_pasur_card(0), "human Pasur card should be playable")
+        else:
+            controller.run_ai_turn()
+        safety += 1
+    assert(safety < 180, "Pasur round must finish within the deck limit")
+    assert(int(controller.state.get("round_number", start_round)) > start_round or str(controller.state.get("phase", "")) == "finished", "Pasur round must score and advance")
+
 func _initialize() -> void:
     call_deferred("_run")
 
@@ -137,10 +181,26 @@ func _run() -> void:
     for hand in controller.state.hands:
         assert(hand.size() == 13)
 
+    controller.start_game({"game": "hokm", "players": 2}, "medium")
+    for hand_number in range(7):
+        _prepare_two_player_hokm_hand(controller)
+        _play_hokm_to_hand_end(controller)
+        if hand_number < 6:
+            assert(controller.start_next_hokm_hand(), "next match hand should start")
+    assert(controller.state.phase == "finished", "seven Hokm hands must finish the match")
+
+    controller.start_game({"game": "hokm", "players": 4}, "hard")
+    assert(controller.choose_trump("♥"))
+    _play_hokm_to_hand_end(controller)
+
+    controller.start_game({"game": "pasur", "players": 2}, "medium")
+    _play_pasur_round(controller)
+
     controller.start_game({"game": "pasur", "players": 4}, "hard")
     assert(controller.state.hands.size() == 4)
     for hand in controller.state.hands:
         assert(hand.size() == 4)
+    _play_pasur_round(controller)
     controller.queue_free()
 
     print("RULES_SMOKE_TEST_OK")
