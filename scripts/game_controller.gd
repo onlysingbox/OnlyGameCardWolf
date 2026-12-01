@@ -47,7 +47,42 @@ func start_game(selected_mode: Dictionary, ai_level: String = "medium") -> void:
             state.total_scores.append(0)
         state["round_number"] = 1
         state["deck"] = deck
+    if str(mode.game) == "hokm":
+        state["match_hand_number"] = 1
+        state["match_hands_won"] = [0, 0]
     _emit_state()
+
+func start_next_hokm_hand() -> bool:
+    if state.get("game") != "hokm" or state.get("phase") != "hand_finished":
+        return false
+    if int(state.get("match_hand_number", 1)) >= 7:
+        return false
+    var next_number := int(state.match_hand_number) + 1
+    var player_count := int(state.player_count)
+    var next_hakem := (int(state.hakem) + 1) % player_count
+    var deck: Array[PlayingCard] = CardScript.shuffled_deck()
+    var wins: Array = state.match_hands_won.duplicate()
+    if player_count == 4:
+        state = Hokm.deal_four_player(deck, next_hakem)
+        state["player_count"] = 4
+        state["hakem"] = next_hakem
+        state["hands"] = state.hands
+        state["tricks"] = [0, 0, 0, 0]
+        state["current_player"] = next_hakem
+        state["trick_cards"] = []
+    else:
+        state = Hokm.deal_two_player_start(deck, next_hakem == 0)
+        state["player_count"] = 2
+        state["hakem"] = next_hakem
+        state["tricks"] = [0, 0]
+        state["trick_cards"] = []
+    state["game"] = "hokm"
+    state["deck"] = deck
+    state["trump"] = ""
+    state["match_hand_number"] = next_number
+    state["match_hands_won"] = wins
+    _emit_state()
+    return true
 
 func choose_trump(suit: String) -> bool:
     if state.is_empty() or state.get("game") != "hokm":
@@ -274,16 +309,33 @@ func _resolve_hokm_trick() -> void:
     else:
         for hand in state.hands:
             remaining += hand.size()
-    if remaining == 0:
-        state["phase"] = "finished"
-        var team_a := int(state.tricks[0])
-        var team_b := int(state.tricks[1])
-        if int(state.player_count) == 4:
-            team_a += int(state.tricks[2])
-            team_b += int(state.tricks[3])
-        var winner_team := 0 if team_a > team_b else 1
-        var result := {"winner": winner_team, "tricks": state.tricks.duplicate(), "team_a": team_a, "team_b": team_b}
-        game_finished.emit(result)
+    var team_a := int(state.tricks[0])
+    var team_b := int(state.tricks[1])
+    if int(state.player_count) == 4:
+        team_a += int(state.tricks[2])
+        team_b += int(state.tricks[3])
+    # A Hokm hand ends as soon as one side wins seven tricks.
+    if team_a >= 7 or team_b >= 7 or remaining == 0:
+        var hand_winner := 0 if team_a > team_b else 1
+        state.match_hands_won[hand_winner] += 1
+        var hand_result := {
+            "hand_number": int(state.match_hand_number),
+            "hand_winner": hand_winner,
+            "tricks": state.tricks.duplicate(),
+            "team_a": team_a,
+            "team_b": team_b,
+            "match_hands_won": state.match_hands_won.duplicate()
+        }
+        state["last_hand_result"] = hand_result
+        if int(state.match_hand_number) >= 7:
+            state["phase"] = "finished"
+            var match_winner := 0 if int(state.match_hands_won[0]) > int(state.match_hands_won[1]) else 1
+            var result := hand_result.duplicate(true)
+            result["winner"] = match_winner
+            result["match_hands_won"] = state.match_hands_won.duplicate()
+            game_finished.emit(result)
+        else:
+            state["phase"] = "hand_finished"
 
 func play_pasur_card(card_index: int, selected_table_indices: Array[int] = []) -> bool:
     if state.get("game") != "pasur" or state.get("phase") != "play" or int(state.current_player) != human_seat:
