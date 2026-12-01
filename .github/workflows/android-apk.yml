@@ -1,0 +1,40 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "project.godot"
+      - "export_presets.cfg"
+      - "scenes/**"
+      - "scripts/**"
+      - ".github/workflows/android-apk.yml"
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare Android debug keystore
+        run: |
+          mkdir -p /root/.android
+          if [ ! -f /root/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+      - name: Export debug APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OnlyWolfCardGame3D-debug-apk
+          path: build/OnlyWolfCardGame3D.apk
+          if-no-files-found: error
+          retention-days: 14
