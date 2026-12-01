@@ -1,0 +1,62 @@
+extends SceneTree
+
+const CardScript = preload("res://scripts/card.gd")
+const Hokm = preload("res://scripts/hokm_rules.gd")
+const Pasur = preload("res://scripts/pasur_rules.gd")
+
+func _initialize() -> void:
+    call_deferred("_run")
+
+func _run() -> void:
+    var deck: Array[PlayingCard] = CardScript.full_deck()
+    assert(deck.size() == 52, "standard deck must contain 52 cards")
+
+    var four_hokm := Hokm.deal_four_player(deck, 0)
+    assert(four_hokm.hands.size() == 4)
+    for hand in four_hokm.hands:
+        assert(hand.size() == 5, "each Hokm player must receive five initial cards")
+    assert(four_hokm.cursor == 20)
+    four_hokm = Hokm.finish_four_player_deal(four_hokm, deck, 0)
+    for hand in four_hokm.hands:
+        assert(hand.size() == 13, "each four-player Hokm hand must finish at thirteen cards")
+    assert(four_hokm.cursor == 52)
+
+    var two_hokm := Hokm.deal_two_player_start(deck, true)
+    assert(two_hokm.hakem.size() == 5 and two_hokm.opponent.size() == 5)
+    assert(two_hokm.stock.size() == 42)
+    two_hokm["hakem_hand"] = [two_hokm.hakem[0], two_hokm.hakem[1]]
+    two_hokm["opponent_hand"] = [two_hokm.opponent[0], two_hokm.opponent[1], two_hokm.opponent[2]]
+    two_hokm["stock_cursor"] = 0
+    var turn := 0
+    for _i in range(21):
+        var cursor: int = two_hokm.stock_cursor
+        var keep: PlayingCard = two_hokm.stock[cursor]
+        if turn == 0:
+            two_hokm.hakem_hand.append(keep)
+        else:
+            two_hokm.opponent_hand.append(keep)
+        two_hokm.stock_cursor = cursor + 2
+        turn = 1 - turn
+    assert(two_hokm.hakem_hand.size() == 13)
+    assert(two_hokm.opponent_hand.size() == 13)
+    assert(two_hokm.stock_cursor == 42)
+
+    var four_pasur := Pasur.initial_deal(deck, 4)
+    assert(four_pasur.stock.size() == 28)
+    four_pasur = Pasur.deal_next_hands(four_pasur)
+    for hand in four_pasur.hands:
+        assert(hand.size() == 4)
+    assert(four_pasur.stock.size() == 12)
+    four_pasur = Pasur.deal_next_hands(four_pasur)
+    for hand in four_pasur.hands:
+        assert(hand.size() == 3, "final four-player deal must distribute equally")
+    assert(four_pasur.stock.is_empty())
+
+    var two_pasur := Pasur.initial_deal(deck, 2)
+    while not two_pasur.stock.is_empty():
+        two_pasur = Pasur.deal_next_hands(two_pasur)
+        var expected := 4
+        for hand in two_pasur.hands:
+            assert(hand.size() == expected, "two-player Pasur hands must be dealt evenly")
+    print("RULES_SMOKE_TEST_OK")
+    quit(0)
