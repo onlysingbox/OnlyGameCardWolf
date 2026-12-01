@@ -2,14 +2,26 @@ class_name TableScene
 extends Node3D
 
 const FELT := Color("#176247")
-const WOOD := Color("#4b2d1d")
-const GOLD := Color("#c49a52")
+const CARD_BACK := Color("#183b68")
+const CARD_FRONT := Color("#f8f4e9")
+const RED := Color("#b52d3a")
+const INK := Color("#20252c")
+var card_root: Node3D
 
-func setup(mode: Dictionary) -> void:
-    _create_floor()
-    _create_table()
-    _create_seats_and_players(int(mode.players))
-    _create_demo_cards(int(mode.players), str(mode.game))
+func setup(_mode: Dictionary) -> void:
+    var floor := MeshInstance3D.new()
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(32.0, 32.0)
+    floor.mesh = plane
+    floor.position.y = -0.15
+    floor.material_override = _mat(Color("#101820"), 0.95)
+    add_child(floor)
+    _box(self, Vector3(8.15, 0.32, 5.35), Vector3(0, 0.80, 0), _mat(Color("#382319"), 0.34))
+    _box(self, Vector3(7.92, 0.045, 5.12), Vector3(0, 0.985, 0), _mat(Color("#c49a52"), 0.28, 0.35))
+    _box(self, Vector3(7.78, 0.035, 4.98), Vector3(0, 1.025, 0), _mat(FELT, 0.98))
+    card_root = Node3D.new()
+    card_root.name = "LiveCards"
+    add_child(card_root)
 
 func _mat(color: Color, roughness: float = 0.72, metallic: float = 0.0) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
@@ -18,147 +30,124 @@ func _mat(color: Color, roughness: float = 0.72, metallic: float = 0.0) -> Stand
     material.metallic = metallic
     return material
 
-func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, bevel: float = 0.0) -> MeshInstance3D:
-    var mesh_instance := MeshInstance3D.new()
+func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
+    var instance := MeshInstance3D.new()
     var mesh := BoxMesh.new()
     mesh.size = size
-    mesh_instance.mesh = mesh
-    mesh_instance.position = pos
-    mesh_instance.material_override = material
-    parent.add_child(mesh_instance)
-    return mesh_instance
+    instance.mesh = mesh
+    instance.position = pos
+    instance.material_override = material
+    parent.add_child(instance)
+    return instance
 
-func _cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, material: Material) -> MeshInstance3D:
-    var mesh_instance := MeshInstance3D.new()
-    var mesh := CylinderMesh.new()
-    mesh.top_radius = radius
-    mesh.bottom_radius = radius
-    mesh.height = height
-    mesh_instance.mesh = mesh
-    mesh_instance.position = pos
-    mesh_instance.material_override = material
-    parent.add_child(mesh_instance)
-    return mesh_instance
-
-func _sphere(parent: Node3D, radius: float, pos: Vector3, material: Material) -> MeshInstance3D:
-    var mesh_instance := MeshInstance3D.new()
-    var mesh := SphereMesh.new()
-    mesh.radius = radius
-    mesh.height = radius * 2.0
-    mesh_instance.mesh = mesh
-    mesh_instance.position = pos
-    mesh_instance.material_override = material
-    parent.add_child(mesh_instance)
-    return mesh_instance
-
-func _create_floor() -> void:
-    var floor := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(34.0, 34.0)
-    floor.mesh = plane
-    floor.position.y = -0.12
-    floor.material_override = _mat(Color("#17212a"), 0.9)
-    add_child(floor)
-
-func _create_table() -> void:
-    var wood := _mat(WOOD, 0.32)
-    var felt := _mat(FELT, 0.95)
-    var trim := _mat(GOLD, 0.28, 0.55)
-
-    _box(self, Vector3(7.5, 0.34, 4.8), Vector3(0, 0.82, 0), wood)
-    _box(self, Vector3(7.12, 0.045, 4.42), Vector3(0, 1.012, 0), felt)
-    _box(self, Vector3(7.58, 0.07, 4.88), Vector3(0, 0.99, 0), trim)
-
-    for x in [-3.0, 3.0]:
-        for z in [-1.7, 1.7]:
-            _box(self, Vector3(0.28, 1.55, 0.28), Vector3(x, 0.0, z), wood)
-
-    _cylinder(self, 0.12, 0.035, Vector3(0, 1.045, 0), trim)
-
-func _create_seats_and_players(player_count: int) -> void:
-    var positions: Array[Vector3] = [
-        Vector3(0, 0, 3.25),
-        Vector3(4.05, 0, 0),
-        Vector3(0, 0, -3.25),
-        Vector3(-4.05, 0, 0)
-    ]
-    var seat_mat := _mat(Color("#302a29"), 0.65)
-    var chair_back := _mat(Color("#584033"), 0.58)
-
-    for i in range(player_count):
-        var p: Vector3 = positions[i]
-        var seat := Node3D.new()
-        seat.position = p
-        add_child(seat)
-        _cylinder(seat, 0.62, 0.18, Vector3(0, 0.42, 0), seat_mat)
-        _box(seat, Vector3(1.05, 1.0, 0.18), Vector3(0, 0.95, -0.48), chair_back)
-        _create_avatar(seat, i)
-
-func _create_avatar(parent: Node3D, index: int) -> void:
-    var female := index % 2 == 0
-    var clothing_colors := [Color("#8b526f"), Color("#355c80"), Color("#9b7045"), Color("#426b59")]
-    var skin := _mat(Color("#c98f70"), 0.85)
-    var clothes := _mat(clothing_colors[index], 0.82)
-    var hair := _mat(Color("#30231f") if female else Color("#211d1b"), 0.9)
-    var arm_mat := clothes
-
-    _cylinder(parent, 0.39, 0.92, Vector3(0, 1.16, -0.03), clothes)
-    _sphere(parent, 0.31, Vector3(0, 1.88, -0.03), skin)
-    _sphere(parent, 0.32, Vector3(0, 2.06, -0.09), hair)
-    _cylinder(parent, 0.105, 0.78, Vector3(-0.43, 1.25, 0.12), arm_mat)
-    _cylinder(parent, 0.105, 0.78, Vector3(0.43, 1.25, 0.12), arm_mat)
-
-    var marker := Label3D.new()
-    marker.text = "بازیکن %d" % (index + 1)
-    marker.font_size = 32
-    marker.position = Vector3(0, 2.42, 0)
-    marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    marker.modulate = Color("#f5e7c9")
-    parent.add_child(marker)
-
-func _create_demo_cards(player_count: int, game: String) -> void:
-    var back := _mat(Color("#263c5a"), 0.38)
-    var white := _mat(Color("#f4efe4"), 0.48)
-    var red := Color("#b43b42")
-    var black := Color("#20252c")
-    var ranks := ["A", "7", "K", "4", "Q"]
-    var suits := ["♠", "♥", "♦", "♣", "♥"]
-
-    for i in range(player_count):
-        for j in range(5):
-            var card := Node3D.new()
+func render_state(s: Dictionary, mode: Dictionary) -> void:
+    if not is_instance_valid(card_root):
+        return
+    for child in card_root.get_children():
+        card_root.remove_child(child)
+        child.queue_free()
+    if s.is_empty():
+        return
+    var player_count := int(s.get("player_count", int(mode.get("players", 2))))
+    var game := str(s.get("game", mode.get("game", "hokm")))
+    var own_hand: Array = []
+    var opponents: Array = []
+    if game == "hokm":
+        if player_count == 2:
+            own_hand = s.get("hakem_hand", s.get("hakem", []))
+            opponents.append(s.get("opponent_hand", s.get("opponent", [])))
+        else:
+            var hands: Array = s.get("hands", [])
+            if not hands.is_empty():
+                own_hand = hands[0]
+                for i in range(1, hands.size()):
+                    opponents.append(hands[i])
+    else:
+        var pasur_hands: Array = s.get("hands", [])
+        if not pasur_hands.is_empty():
+            own_hand = pasur_hands[0]
+            for i in range(1, pasur_hands.size()):
+                opponents.append(pasur_hands[i])
+    _draw_hand(own_hand, Vector3(0, 1.085, 1.82), 0.0)
+    if opponents.size() == 1:
+        _draw_back_hand(opponents[0].size(), Vector3(0, 1.085, -1.82), 0.0)
+    elif opponents.size() >= 3:
+        _draw_back_hand(opponents[0].size(), Vector3(0, 1.085, -1.82), 0.0)
+        _draw_back_hand(opponents[1].size(), Vector3(-3.05, 1.085, 0), PI / 2.0)
+        _draw_back_hand(opponents[2].size(), Vector3(3.05, 1.085, 0), PI / 2.0)
+    elif opponents.size() == 2:
+        _draw_back_hand(opponents[0].size(), Vector3(-2.75, 1.085, -1.2), 0.0)
+        _draw_back_hand(opponents[1].size(), Vector3(2.75, 1.085, -1.2), 0.0)
+    if game == "hokm":
+        var trick: Array = s.get("trick_cards", [])
+        for i in range(trick.size()):
+            var entry: Dictionary = trick[i]
+            var card: PlayingCard = entry.card
+            var pos := Vector3((float(i) - float(trick.size() - 1) * 0.5) * 0.82, 1.105, -0.05)
             var angle := 0.0
-            var card_pos := Vector3((j - 2) * 0.48, 1.075, 2.05)
-            if i == 1:
-                card_pos = Vector3(2.85, 1.075, (j - 2) * 0.48)
-                angle = PI / 2.0
-            elif i == 2:
-                card_pos = Vector3((2 - j) * 0.48, 1.075, -2.05)
-                angle = PI
-            elif i == 3:
-                card_pos = Vector3(-2.85, 1.075, (2 - j) * 0.48)
-                angle = -PI / 2.0
-            card.position = card_pos
-            card.rotation.y = angle
-            add_child(card)
+            if player_count == 4:
+                match int(entry.player):
+                    1:
+                        pos = Vector3(0.95, 1.105, 0)
+                        angle = PI / 2.0
+                    2:
+                        pos = Vector3(0, 1.105, -0.72)
+                    3:
+                        pos = Vector3(-0.95, 1.105, 0)
+                        angle = PI / 2.0
+                    _:
+                        pos = Vector3(0, 1.105, 0.72)
+            _make_card(card.label(), true, pos, angle, 0.72, 1.02)
+    else:
+        var table_cards: Array = s.get("table", [])
+        for i in range(table_cards.size()):
+            var col := i % 6
+            var row := int(i / 6)
+            var x := (float(col) - minf(float(table_cards.size()), 6.0) * 0.5 + 0.5) * 0.62
+            var z := (float(row) - 0.5) * 0.82
+            _make_card(table_cards[i].label(), true, Vector3(x, 1.105, z), 0.0, 0.55, 0.78)
+    if str(s.get("phase", "")) == "stock_draft":
+        var stock: Array = s.get("stock", [])
+        var cursor := int(s.get("stock_cursor", 0))
+        if cursor + 1 < stock.size() and int(s.get("turn", 0)) == 0:
+            _make_card(stock[cursor].label(), true, Vector3(-0.42, 1.13, -0.05), 0.0, 0.72, 1.02)
+            _make_card(stock[cursor + 1].label(), true, Vector3(0.42, 1.13, -0.05), 0.0, 0.72, 1.02)
 
-            var card_material: Material = white if i == 0 else back
-            _box(card, Vector3(0.43, 0.035, 0.66), Vector3.ZERO, card_material)
-            if i == 0:
-                var label := Label3D.new()
-                label.text = ranks[j] + "\n" + suits[j]
-                label.font_size = 48
-                label.position = Vector3(-0.14, 0.025, -0.2)
-                label.rotation_degrees.x = -90
-                label.pixel_size = 0.0018
-                label.modulate = red if suits[j] in ["♥", "♦"] else black
-                card.add_child(label)
+func _draw_hand(hand: Array, center: Vector3, angle: float) -> void:
+    var count := hand.size()
+    if count == 0:
+        return
+    var spacing := minf(0.53, 6.35 / maxf(1.0, float(count - 1)))
+    for i in range(count):
+        var card: PlayingCard = hand[i]
+        var x := (float(i) - float(count - 1) * 0.5) * spacing
+        var tilt := (float(i) - float(count - 1) * 0.5) * -0.018
+        _make_card(card.label(), true, center + Vector3(x, 0, 0), angle + tilt, 0.66, 0.96)
 
-    var center_label := Label3D.new()
-    center_label.text = "ONLY WOLF CARD GAME 3D"
-    center_label.font_size = 42
-    center_label.position = Vector3(0, 1.07, -0.15)
-    center_label.rotation_degrees.x = -90
-    center_label.pixel_size = 0.002
-    center_label.modulate = Color("#e6d5aa")
-    add_child(center_label)
+func _draw_back_hand(count: int, center: Vector3, angle: float) -> void:
+    if count <= 0:
+        return
+    var visible_count := mini(count, 13)
+    var spacing := minf(0.34, 3.9 / maxf(1.0, float(visible_count - 1)))
+    for i in range(visible_count):
+        var x := (float(i) - float(visible_count - 1) * 0.5) * spacing
+        _make_card("", false, center + Vector3(x, 0, 0), angle, 0.58, 0.84)
+
+func _make_card(value: String, face_up: bool, pos: Vector3, angle: float, width: float, height: float) -> void:
+    var card := Node3D.new()
+    card.position = pos
+    card.rotation.y = angle
+    card_root.add_child(card)
+    _box(card, Vector3(width, 0.035, height), Vector3.ZERO, _mat(CARD_FRONT if face_up else CARD_BACK, 0.42))
+    if face_up:
+        var label := Label3D.new()
+        label.text = value
+        label.font_size = 54
+        label.pixel_size = 0.0032
+        label.position = Vector3(-width * 0.34, 0.022, -height * 0.30)
+        label.rotation_degrees.x = -90.0
+        label.modulate = RED if ("♥" in value or "♦" in value) else INK
+        card.add_child(label)
+    else:
+        _box(card, Vector3(width * 0.82, 0.008, height * 0.86), Vector3(0, 0.022, 0), _mat(Color("#d4bd87"), 0.55))
+        _box(card, Vector3(width * 0.72, 0.008, height * 0.76), Vector3(0, 0.028, 0), _mat(CARD_BACK, 0.48))
