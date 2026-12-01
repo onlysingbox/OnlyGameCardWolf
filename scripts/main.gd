@@ -260,9 +260,13 @@ func _show_human_hand() -> void:
             hand = s.hakem
     else:
         hand = s.hands[0]
+    var phase := str(s.get("phase", ""))
     for i in range(hand.size()):
         var card: PlayingCard = hand[i]
-        _add_plain_text("%d. %s" % [i + 1, card.label()])
+        if phase == "play":
+            _add_action_button(card.label(), _on_hand_card_pressed.bind(i))
+        else:
+            _add_plain_text("%d. %s" % [i + 1, card.label()])
 
 func _show_discard_hand() -> void:
     var hand: Array = controller.state.hakem_hand
