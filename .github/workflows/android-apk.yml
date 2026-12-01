@@ -42,6 +42,10 @@ jobs:
           if [ ! -f /root/debug.keystore ]; then
             keytool -genkeypair -v -keystore /root/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
           fi
+      - name: Install Android SDK components required by Godot
+        run: |
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
       - name: Import Godot project
         run: godot --headless --editor --path . --quit
       - name: Export debug APK
