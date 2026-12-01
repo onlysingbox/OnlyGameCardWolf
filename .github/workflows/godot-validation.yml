@@ -11,47 +11,20 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Download source without git checkout
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import os, urllib.request, zipfile
-          url = "https://api.github.com/repos/onlysingbox/OnlyWolfCardGame3D/zipball/refs/heads/main"
-          req = urllib.request.Request(url, headers={
-              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-              "Accept": "application/vnd.github+json",
-              "User-Agent": "OnlyWolfCardGame3D-validation"
-          })
-          with urllib.request.urlopen(req, timeout=180) as r, open("/tmp/source.zip", "wb") as f:
-              while chunk := r.read(1024 * 1024):
-                  f.write(chunk)
-          with zipfile.ZipFile("/tmp/source.zip") as z:
-              z.extractall("/tmp/source")
-          PY
-          source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          cp -a "$source_dir"/. .
-          rm -rf /tmp/source /tmp/source.zip
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Install Godot 4.3
         run: |
-          python3 - <<'PY'
-          import urllib.request, zipfile, os
-          url = "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip"
-          with urllib.request.urlopen(url, timeout=300) as r, open("/tmp/godot.zip", "wb") as f:
-              while chunk := r.read(1024 * 1024):
-                  f.write(chunk)
-          os.makedirs("/opt/godot", exist_ok=True)
-          with zipfile.ZipFile("/tmp/godot.zip") as z:
-              z.extractall("/opt/godot")
-          PY
-          GODOT_BIN="$(find /opt/godot -maxdepth 1 -type f -name 'Godot_v4.3*' | head -n 1)"
-          test -n "$GODOT_BIN"
-          chmod +x "$GODOT_BIN"
-          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /opt/godot
+          chmod +x /opt/godot/Godot_v4.3-stable_linux.x86_64
+          echo "/opt/godot" >> "$GITHUB_PATH"
 
       - name: Import project and parse scripts
-        run: "$GODOT_BIN" --headless --editor --path . --quit --verbose
+        run: godot --headless --editor --path . --quit --verbose
 
       - name: Run card rules smoke tests
-        run: "$GODOT_BIN" --headless --path . --script res://tests/rules_smoke_test.gd
+        run: godot --headless --path . --script res://tests/rules_smoke_test.gd
