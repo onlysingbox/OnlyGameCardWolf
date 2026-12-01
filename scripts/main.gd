@@ -47,7 +47,7 @@ func _create_world() -> void:
 
 func _create_camera() -> void:
     camera = Camera3D.new()
-    camera.position = Vector3(0.0, 13.8, 0.0)
+    camera.position = Vector3(0.0, 8.5, 0.0)
     camera.fov = 39.0
     add_child(camera)
     camera.look_at(Vector3(0.0, 0.95, 0.0), Vector3(0.0, 0.0, -1.0))
@@ -173,7 +173,8 @@ func _build_game_overlay() -> void:
     status_label.add_theme_font_size_override("font_size", 19)
     outer.add_child(status_label)
     var scroll := ScrollContainer.new()
-    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.size_flags_vertical = Control.SIZE_SHRINK_END
+    scroll.custom_minimum_size.y = 175
     outer.add_child(scroll)
     game_content = VBoxContainer.new()
     game_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -288,19 +289,39 @@ func _show_human_hand() -> void:
     else:
         hand = s.hands[0]
     var phase := str(s.get("phase", ""))
+    var cards_row := HFlowContainer.new()
+    cards_row.add_theme_constant_override("h_separation", 5)
+    cards_row.add_theme_constant_override("v_separation", 4)
+    game_content.add_child(cards_row)
     for i in range(hand.size()):
         var card: PlayingCard = hand[i]
         if phase == "play":
-            _add_action_button(card.label(), _on_hand_card_pressed.bind(i))
+            var button := Button.new()
+            button.text = card.label()
+            button.custom_minimum_size = Vector2(58, 68)
+            button.add_theme_font_size_override("font_size", 17)
+            button.pressed.connect(_on_hand_card_pressed.bind(i))
+            cards_row.add_child(button)
         else:
-            _add_plain_text("%d. %s" % [i + 1, card.label()])
+            var label := Label.new()
+            label.text = card.label()
+            label.custom_minimum_size = Vector2(52, 36)
+            label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            cards_row.add_child(label)
 
 func _show_discard_hand() -> void:
     var hand: Array = controller.state.hakem_hand
+    var cards_row := HFlowContainer.new()
+    cards_row.add_theme_constant_override("h_separation", 5)
+    game_content.add_child(cards_row)
     for i in range(hand.size()):
         var selected := selected_discards.has(i)
         var prefix := "✓ " if selected else ""
-        _add_action_button(prefix + hand[i].label(), _toggle_discard.bind(i))
+        var button := Button.new()
+        button.text = prefix + hand[i].label()
+        button.custom_minimum_size = Vector2(58, 68)
+        button.pressed.connect(_toggle_discard.bind(i))
+        cards_row.add_child(button)
 
 func _show_trick_cards() -> void:
     var cards: Array = controller.state.trick_cards
