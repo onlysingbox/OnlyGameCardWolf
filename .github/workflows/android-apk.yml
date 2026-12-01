@@ -56,14 +56,18 @@ jobs:
           test -d "$HOME/.local/share/godot/export_templates/4.3.stable"
       - name: Install Android SDK components required by Godot
         run: |
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
-          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-      - name: Import Godot project
-        run: godot --headless --editor --path . --quit
-      - name: Export debug APK
+          yes | sdkmanager --sdk_root="/usr/lib/android-sdk" --licenses >/dev/null
+          sdkmanager --sdk_root="/usr/lib/android-sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-33" "build-tools;33.0.2"
+          test -d /usr/lib/android-sdk/platforms/android-34
+          test -d /usr/lib/android-sdk/build-tools/34.0.0
+      - name: Import Godot project and print export diagnostics
+        run: |
+          godot --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-import.log
+      - name: Export debug APK with diagnostics
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk
+          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose 2>&1 | tee /tmp/godot-export.log
+          test -s build/OnlyWolfCardGame3D.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
