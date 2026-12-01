@@ -16,8 +16,6 @@ jobs:
   build-android:
     runs-on: ubuntu-latest
     env:
-      # Keep Godot's editor settings, export templates and debug keystore in the exact
-      # directory referenced by export_presets.cfg.
       HOME: /github/home
     container:
       image: barichello/godot-ci:4.3
@@ -39,6 +37,7 @@ jobs:
           unzip -q /tmp/source.zip -d /tmp/source
           source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           cp -a "$source_dir"/. .
+          rm -rf /tmp/source.zip /tmp/source
       - name: Install matching Godot Android export templates
         shell: bash
         run: |
@@ -50,6 +49,10 @@ jobs:
           test -s /tmp/godot-templates/templates/android_debug.apk
           test -s /tmp/godot-templates/templates/android_release.apk
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          # The archive and extracted staging copy are over 2 GB combined.
+          # Remove both after copying the templates into Godot's final directory.
+          rm -rf /tmp/godot-templates.tpz /tmp/godot-templates
+          df -h /
       - name: Install official Android SDK and configure Godot
         shell: bash
         run: |
@@ -61,6 +64,7 @@ jobs:
           unzip -q /tmp/android-cmdline-tools.zip -d /tmp/android-cmdline-tools
           mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools/latest"
           cp -a /tmp/android-cmdline-tools/cmdline-tools/. "$ANDROID_SDK_ROOT/cmdline-tools/latest/"
+          rm -rf /tmp/android-cmdline-tools.zip /tmp/android-cmdline-tools
           export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
           set +o pipefail
           yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
