@@ -39,22 +39,24 @@ static func _zeroes(n: int) -> Array:
     return out
 
 static func _sum_combinations(cards: Array[PlayingCard], target: int) -> Array:
-    var results := []
-    var n := cards.size()
-    for mask in range(1, 1 << n):
-        var total := 0
-        var subset := []
-        var valid := true
-        for i in range(n):
-            if mask & (1 << i):
-                if not cards[i].is_number():
-                    valid = false
-                    break
-                total += cards[i].rank
-                subset.append(cards[i])
-        if valid and total == target:
-            results.append(subset)
+    var results: Array = []
+    var chosen: Array = []
+    _search_sum_combinations(cards, target, 0, 0, chosen, results)
     return results
+
+static func _search_sum_combinations(cards: Array, target: int, start_index: int, current_total: int, chosen: Array, results: Array) -> void:
+    if current_total == target:
+        results.append(chosen.duplicate())
+        return
+    if current_total > target:
+        return
+    for i in range(start_index, cards.size()):
+        var card: PlayingCard = cards[i]
+        if not card.is_number() or current_total + card.rank > target:
+            continue
+        chosen.append(card)
+        _search_sum_combinations(cards, target, i + 1, current_total + card.rank, chosen, results)
+        chosen.pop_back()
 
 static func capture_options(played: PlayingCard, table: Array[PlayingCard]) -> Array:
     if played.rank == 11:
