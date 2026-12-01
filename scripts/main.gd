@@ -1,5 +1,7 @@
 extends Node3D
 
+const TableSceneScript = preload("res://scripts/table_scene.gd")
+
 const MODES := [
     {"name":"حکم دونفره", "game":"hokm", "players":2},
     {"name":"حکم چهارنفره", "game":"hokm", "players":4},
@@ -23,7 +25,8 @@ func _ready() -> void:
 func _create_world() -> void:
     var world_env := WorldEnvironment.new()
     var environment := Environment.new()
-    environment.background_mode = Environment.BG_SKY
+    environment.background_mode = Environment.BG_COLOR
+    environment.background_color = Color("#18232e")
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color("#b7c5d4")
     environment.ambient_light_energy = 0.65
@@ -112,7 +115,7 @@ func _start_game(mode: Dictionary) -> void:
     if is_instance_valid(active_table):
         active_table.queue_free()
 
-    var table := TableScene.new()
+    var table := TableSceneScript.new()
     active_table = table
     add_child(table)
     table.setup(mode)
