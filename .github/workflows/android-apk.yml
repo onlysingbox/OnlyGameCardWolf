@@ -17,6 +17,10 @@ jobs:
     container:
       image: barichello/godot-ci:4.3
     steps:
+      - name: Install archive download tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl unzip
       - name: Download repository source
         env:
           GH_TOKEN: ${{ github.token }}
