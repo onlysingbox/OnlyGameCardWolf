@@ -11,6 +11,8 @@ func _initialize() -> void:
 func _run() -> void:
     var deck: Array[PlayingCard] = CardScript.full_deck()
     assert(deck.size() == 52, "standard deck must contain 52 cards")
+    assert(Hokm.compare_cards(PlayingCard.new("♠", 1), PlayingCard.new("♠", 13), "♠", "♥"), "Ace must beat King in Hokm")
+    assert(not Hokm.compare_cards(PlayingCard.new("♠", 13), PlayingCard.new("♠", 1), "♠", "♥"), "King must not beat Ace in Hokm")
 
     var four_hokm := Hokm.deal_four_player(deck, 0)
     assert(four_hokm.hands.size() == 4)
@@ -43,14 +45,14 @@ func _run() -> void:
     assert(two_hokm.stock_cursor == 42)
 
     var four_pasur := Pasur.initial_deal(deck, 4)
-    assert(four_pasur.stock.size() == 28)
+    assert(four_pasur.stock.size() == 32, "four-player Pasur leaves 32 cards after the first deal")
     four_pasur = Pasur.deal_next_hands(four_pasur)
     for hand in four_pasur.hands:
         assert(hand.size() == 4)
-    assert(four_pasur.stock.size() == 12)
+    assert(four_pasur.stock.size() == 16)
     four_pasur = Pasur.deal_next_hands(four_pasur)
     for hand in four_pasur.hands:
-        assert(hand.size() == 3, "final four-player deal must distribute equally")
+        assert(hand.size() == 4, "the final four-player deal must distribute four cards each")
     assert(four_pasur.stock.is_empty())
 
     var two_pasur := Pasur.initial_deal(deck, 2)
