@@ -333,6 +333,18 @@ func ai_play_pasur_card() -> void:
             score = -card.rank
         if difficulty == "easy":
             score = -i
+        elif difficulty == "hard" and not options.is_empty():
+            for captured_card in options[0]:
+                if captured_card.rank == 1 or captured_card.rank == 11:
+                    score += 2
+                if captured_card.suit == "♣" and captured_card.rank == 2:
+                    score += 4
+                if captured_card.suit == "♦" and captured_card.rank == 10:
+                    score += 5
+                if captured_card.suit == "♣" and captured_card.rank == 7:
+                    score += 8
+            if card.rank == 11 and state.table.size() >= 3:
+                score += 4
         if score > best_score:
             best_score = score
             best_card = i
