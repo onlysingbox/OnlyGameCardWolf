@@ -301,10 +301,12 @@ func _show_trick_cards() -> void:
 
 func _show_pasur_table() -> void:
     var cards: Array = controller.state.table
-    var labels: Array[String] = []
+    var display := ""
     for card in cards:
-        labels.append(card.label())
-    _add_plain_text("   ".join(labels) if not labels.is_empty() else "میز خالی است.")
+        if not display.is_empty():
+            display += "   "
+        display += card.label()
+    _add_plain_text(display if not display.is_empty() else "میز خالی است.")
 
 func _toggle_discard(index: int) -> void:
     if selected_discards.has(index):
