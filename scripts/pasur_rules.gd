@@ -104,7 +104,7 @@ static func play_card(state: Dictionary, player: int, card_index: int, selected_
 static func deal_next_hands(state: Dictionary) -> Dictionary:
     if state.stock.is_empty():
         return state
-    var cards_each := min(4, int(state.stock.size() / int(state.player_count)))
+    var cards_each: int = mini(4, int(state.stock.size() / int(state.player_count)))
     if cards_each <= 0:
         return state
     for p in range(state.player_count):
@@ -135,8 +135,8 @@ static func score_round(state: Dictionary) -> Array:
         if clubs[0] >= 7: scores[0] += 7
         elif clubs[1] >= 7: scores[1] += 7
     else:
-        var team0 := clubs[0] + clubs[2]
-        var team1 := clubs[1] + clubs[3]
+        var team0: int = int(clubs[0]) + int(clubs[2])
+        var team1: int = int(clubs[1]) + int(clubs[3])
         if team0 > team1: scores[0] += 7; scores[2] += 7
         elif team1 > team0: scores[1] += 7; scores[3] += 7
     return scores
