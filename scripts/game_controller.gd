@@ -42,6 +42,10 @@ func start_game(selected_mode: Dictionary, ai_level: String = "medium") -> void:
         state["game"] = "pasur"
         state["phase"] = "play"
         state["stock"] = deck.slice(4 * int(mode.players) + 4)
+        state["total_scores"] = []
+        for _seat in range(int(mode.players)):
+            state.total_scores.append(0)
+        state["round_number"] = 1
         state["deck"] = deck
     _emit_state()
 
@@ -374,12 +378,32 @@ func _advance_pasur_round() -> void:
             state = Pasur.deal_next_hands(state)
         else:
             state = Pasur.collect_last_table(state)
-            state["phase"] = "finished"
-            var scores: Array = Pasur.score_round(state)
-            var team_scores := scores.duplicate()
+            var round_scores: Array = Pasur.score_round(state)
+            for seat in range(state.total_scores.size()):
+                state.total_scores[seat] += int(round_scores[seat])
+            var team_scores := state.total_scores.duplicate()
             if int(state.player_count) == 4:
-                team_scores = [int(scores[0]) + int(scores[2]), int(scores[1]) + int(scores[3])]
-            game_finished.emit({"scores": scores, "team_scores": team_scores, "winner": 0 if team_scores[0] > team_scores[1] else 1})
+                team_scores = [
+                    int(state.total_scores[0]) + int(state.total_scores[2]),
+                    int(state.total_scores[1]) + int(state.total_scores[3])
+                ]
+            if max(int(team_scores[0]), int(team_scores[1])) >= Pasur.TARGET_SCORE:
+                state["phase"] = "finished"
+                game_finished.emit({
+                    "round_scores": round_scores,
+                    "total_scores": state.total_scores.duplicate(),
+                    "team_scores": team_scores,
+                    "winner": 0 if team_scores[0] > team_scores[1] else 1
+                })
+            else:
+                var next_deck: Array[PlayingCard] = CardScript.shuffled_deck()
+                var next_state: Dictionary = Pasur.initial_deal(next_deck, int(state.player_count))
+                next_state["game"] = "pasur"
+                next_state["phase"] = "play"
+                next_state["deck"] = next_deck
+                next_state["total_scores"] = state.total_scores.duplicate()
+                next_state["round_number"] = int(state.round_number) + 1
+                state = next_state
 
 func run_ai_turn() -> void:
     if state.is_empty() or state.get("phase") == "finished":
