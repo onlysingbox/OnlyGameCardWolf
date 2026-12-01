@@ -21,6 +21,7 @@ var selected_discards: Array[int] = []
 var status_label: Label
 var result_label: Label
 var active_mode: Dictionary = {}
+var selected_difficulty: String = "medium"
 
 func _ready() -> void:
     _create_world()
@@ -84,6 +85,17 @@ func _create_ui() -> void:
     var spacer := Control.new()
     spacer.custom_minimum_size.y = 10
     stack.add_child(spacer)
+    var difficulty_label := Label.new()
+    difficulty_label.text = "سطح هوش مصنوعی"
+    difficulty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    stack.add_child(difficulty_label)
+    var difficulty_picker := OptionButton.new()
+    difficulty_picker.add_item("آسان")
+    difficulty_picker.add_item("متوسط")
+    difficulty_picker.add_item("حرفه‌ای")
+    difficulty_picker.select(1)
+    difficulty_picker.item_selected.connect(_on_difficulty_selected)
+    stack.add_child(difficulty_picker)
     for mode in MODES:
         var button := Button.new()
         button.text = mode.name
@@ -101,6 +113,10 @@ func _create_ui() -> void:
     ui_layer.add_child(game_root)
     game_root.visible = false
 
+func _on_difficulty_selected(index: int) -> void:
+    var levels := ["easy", "medium", "hard"]
+    selected_difficulty = levels[clampi(index, 0, levels.size() - 1)]
+
 func _show_menu() -> void:
     menu_root.visible = true
     game_root.visible = false
@@ -117,7 +133,7 @@ func _start_game(mode: Dictionary) -> void:
     add_child(controller)
     controller.state_changed.connect(_on_state_changed)
     controller.game_finished.connect(_on_game_finished)
-    controller.start_game(mode, "medium")
+    controller.start_game(mode, selected_difficulty)
     menu_root.visible = false
     game_root.visible = true
     _build_game_overlay()
