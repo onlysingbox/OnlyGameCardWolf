@@ -17,14 +17,15 @@ jobs:
     container:
       image: barichello/godot-ci:4.3
     steps:
-      - name: Checkout SHA-256 repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Download repository source
         env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: init.defaultObjectFormat
-          GIT_CONFIG_VALUE_0: sha256
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/onlysingbox/OnlyWolfCardGame3D/zipball/refs/heads/main -o /tmp/source.zip
+          mkdir -p /tmp/source
+          unzip -q /tmp/source.zip -d /tmp/source
+          source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          cp -a "$source_dir"/. .
       - name: Prepare Godot Android export environment
         run: |
           mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
