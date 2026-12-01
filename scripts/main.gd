@@ -230,17 +230,26 @@ func _refresh_game() -> void:
             _show_human_hand()
             _add_heading("کارت‌های بازی‌شده در این دور")
             _show_trick_cards()
-            _add_heading("تعداد دورهای برده‌شده")
-            _add_plain_text(str(s.tricks))
+            _add_heading("تعداد دست‌های برده‌شده در مسابقه")
+            _add_plain_text("%s از ۷ دست | تریک‌های این دست: %s" % [str(s.get("match_hands_won", [0, 0])), str(s.tricks)])
         else:
             status_label.text = "دور %d | نوبت بازیکن %d | امتیاز فعلی: %s" % [int(s.round_number), int(s.current_player) + 1, str(s.total_scores)]
             _add_heading("کارت‌های وسط میز")
             _show_pasur_table()
             _add_heading("دست تو")
             _show_human_hand()
+    elif phase == "hand_finished":
+        var last_result: Dictionary = s.get("last_hand_result", {})
+        var wins: Array = s.get("match_hands_won", [0, 0])
+        status_label.text = "دست %d از ۷ تمام شد." % int(s.match_hand_number)
+        _add_heading("نتیجه این دست")
+        _add_plain_text("تریک‌ها: %d - %d" % [int(last_result.get("team_a", 0)), int(last_result.get("team_b", 0))])
+        _add_plain_text("برد دست‌ها در مسابقه: %d - %d" % [int(wins[0]), int(wins[1])])
+        _add_action_button("شروع دست بعدی", _start_next_hokm_hand)
     elif phase == "finished":
-        status_label.text = "بازی تمام شد."
-        _add_heading("نتیجه")
+        status_label.text = "مسابقه هفت‌دستی تمام شد."
+        _add_heading("نتیجه نهایی حکم")
+        _add_plain_text("برد دست‌ها: %s" % str(s.get("match_hands_won", [])))
         _add_plain_text("برای شروع دوباره به منو برگرد.")
 
 func _add_heading(value: String) -> void:
@@ -350,6 +359,10 @@ func _run_ai_until_human() -> void:
         controller.run_ai_turn()
         safety += 1
     _refresh_game()
+
+func _start_next_hokm_hand() -> void:
+    if controller != null:
+        controller.start_next_hokm_hand()
 
 func _on_game_finished(result: Dictionary) -> void:
     if result.has("team_scores"):
