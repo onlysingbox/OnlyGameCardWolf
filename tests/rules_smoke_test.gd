@@ -74,6 +74,44 @@ func _run() -> void:
     assert(jack_options.size() == 1)
     assert(jack_options[0].size() == 2, "Jack captures number cards but leaves queen and king")
 
+
+    var majority_a: Array[PlayingCard] = [
+        PlayingCard.new("♠", 2), PlayingCard.new("♥", 3),
+        PlayingCard.new("♦", 4), PlayingCard.new("♠", 5)
+    ]
+    var majority_b: Array[PlayingCard] = [
+        PlayingCard.new("♥", 6), PlayingCard.new("♦", 7)
+    ]
+    var majority_state := {"player_count": 2, "captured": [majority_a, majority_b], "surs": [0, 0]}
+    var majority_scores: Array = Pasur.score_round(majority_state)
+    assert(majority_scores[0] == 3 and majority_scores[1] == 0, "Pasur majority of cards awards three points")
+
+    var sur_state := {
+        "hands": [[PlayingCard.new("♠", 2)], [PlayingCard.new("♥", 4)]],
+        "table": [PlayingCard.new("♦", 9)],
+        "captured": [[], []],
+        "surs": [0, 0],
+        "last_capture_player": -1,
+        "stock": [],
+        "player_count": 2,
+        "current_player": 0
+    }
+    Pasur.play_card(sur_state, 0, 0)
+    assert(sur_state.surs[0] == 1, "Sur is allowed before the final card even when stock is empty")
+
+    var final_sur_state := {
+        "hands": [[PlayingCard.new("♠", 2)], []],
+        "table": [PlayingCard.new("♦", 9)],
+        "captured": [[], []],
+        "surs": [0, 0],
+        "last_capture_player": -1,
+        "stock": [],
+        "player_count": 2,
+        "current_player": 0
+    }
+    Pasur.play_card(final_sur_state, 0, 0)
+    assert(final_sur_state.surs[0] == 0, "Sur is not awarded on the final card")
+
     var controller = ControllerScript.new()
     root.add_child(controller)
     controller.start_game({"game": "hokm", "players": 2}, "medium")
