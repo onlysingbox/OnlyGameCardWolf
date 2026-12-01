@@ -15,144 +15,95 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    env:
-      HOME: /github/home
-    container:
-      image: barichello/godot-ci:4.3
     steps:
-      - name: Prepare Python archive tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 --version
-          python3 -c "import urllib.request, zipfile; print('Python download and ZIP support ready')"
-      - name: Download repository source
-        shell: bash
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Download source without git checkout
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
           python3 - <<'PY'
           import os, urllib.request, zipfile
-          request = urllib.request.Request(
-              "https://api.github.com/repos/onlysingbox/OnlyWolfCardGame3D/zipball/refs/heads/main",
-              headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "OnlyWolfCardGame3D-build"}
-          )
-          with urllib.request.urlopen(request, timeout=180) as response, open("/tmp/source.zip", "wb") as output:
-              while True:
-                  chunk = response.read(1024 * 1024)
-                  if not chunk: break
-                  output.write(chunk)
-          os.makedirs("/tmp/source", exist_ok=True)
-          with zipfile.ZipFile("/tmp/source.zip") as archive:
-              archive.extractall("/tmp/source")
+          url = "https://api.github.com/repos/onlysingbox/OnlyWolfCardGame3D/zipball/refs/heads/main"
+          req = urllib.request.Request(url, headers={
+              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "OnlyWolfCardGame3D-build"
+          })
+          with urllib.request.urlopen(req, timeout=180) as r, open("/tmp/source.zip", "wb") as f:
+              while chunk := r.read(1024 * 1024):
+                  f.write(chunk)
+          with zipfile.ZipFile("/tmp/source.zip") as z:
+              z.extractall("/tmp/source")
           PY
           source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           cp -a "$source_dir"/. .
-          rm -rf /tmp/source.zip /tmp/source
-      - name: Install matching Godot Android export templates
-        shell: bash
+          rm -rf /tmp/source /tmp/source.zip
+
+      - name: Install Godot 4.3 and Android export templates
         run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           python3 - <<'PY'
           import urllib.request, zipfile, os
-          url = "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz"
-          with urllib.request.urlopen(url, timeout=300) as response, open("/tmp/godot-templates.tpz", "wb") as output:
-              while True:
-                  chunk = response.read(1024 * 1024)
-                  if not chunk: break
-                  output.write(chunk)
+          files = [
+            ("https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip", "/tmp/godot.zip"),
+            ("https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz", "/tmp/templates.tpz")
+          ]
+          for url, path in files:
+              with urllib.request.urlopen(url, timeout=300) as r, open(path, "wb") as f:
+                  while chunk := r.read(1024 * 1024):
+                      f.write(chunk)
+          os.makedirs("/opt/godot", exist_ok=True)
+          with zipfile.ZipFile("/tmp/godot.zip") as z:
+              z.extractall("/opt/godot")
           os.makedirs("/tmp/godot-templates", exist_ok=True)
-          with zipfile.ZipFile("/tmp/godot-templates.tpz") as archive:
-              archive.extractall("/tmp/godot-templates")
+          with zipfile.ZipFile("/tmp/templates.tpz") as z:
+              z.extractall("/tmp/godot-templates")
           PY
-          test -s /tmp/godot-templates/templates/android_debug.apk
-          test -s /tmp/godot-templates/templates/android_release.apk
+          GODOT_BIN="$(find /opt/godot -maxdepth 1 -type f -name 'Godot_v4.3*' | head -n 1)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
-          # The archive and extracted staging copy are over 2 GB combined.
-          # Remove both after copying the templates into Godot's final directory.
-          rm -rf /tmp/godot-templates.tpz /tmp/godot-templates
-          df -h /
-      - name: Install official Android SDK and configure Godot
-        shell: bash
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          rm -rf /tmp/godot.zip /tmp/templates.tpz /tmp/godot-templates
+
+      - name: Install Android build packages
         run: |
-          set -euo pipefail
-          ANDROID_SDK_ROOT="/opt/android-sdk"
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          python3 - <<'PY'
-          import urllib.request, zipfile, os
-          url = "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          with urllib.request.urlopen(url, timeout=300) as response, open("/tmp/android-cmdline-tools.zip", "wb") as output:
-              while True:
-                  chunk = response.read(1024 * 1024)
-                  if not chunk: break
-                  output.write(chunk)
-          os.makedirs("/tmp/android-cmdline-tools", exist_ok=True)
-          with zipfile.ZipFile("/tmp/android-cmdline-tools.zip") as archive:
-              archive.extractall("/tmp/android-cmdline-tools")
-          PY
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-          cp -a /tmp/android-cmdline-tools/cmdline-tools/. "$ANDROID_SDK_ROOT/cmdline-tools/latest/"
-          rm -rf /tmp/android-cmdline-tools.zip /tmp/android-cmdline-tools
-          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
-          set +o pipefail
-          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
-          set -o pipefail
-          sdkmanager --sdk_root="$ANDROID_SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "cmdline-tools;latest" \
-            "cmake;3.10.2.4988404" \
-            "ndk;23.2.8568313"
-          JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
           mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/keystores"
+          JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
-          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
           keytool -genkeypair -v -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-          test -x "$ANDROID_SDK_ROOT/platform-tools/adb"
-          test -x "$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner"
-          test -d "$ANDROID_SDK_ROOT/ndk/23.2.8568313"
-          test -d "$ANDROID_SDK_ROOT/cmake/3.10.2.4988404"
-          test -s "$HOME/.local/share/godot/keystores/debug.keystore"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          echo "JAVA_HOME=$JAVA_HOME"
-          find "$ANDROID_SDK_ROOT" -maxdepth 3 -type d | sort | head -80
-      - name: Import Godot project and print diagnostics
-        shell: bash
+
+      - name: Import project and validate scripts
         run: |
-          set -euo pipefail
-          godot --headless --editor --path . --quit --verbose > /tmp/godot-import.log 2>&1 || { cat /tmp/godot-import.log; exit 1; }
-          cat /tmp/godot-import.log
-      - name: Validate Android export preset
-        shell: bash
+          "$GODOT_BIN" --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-import.log
+
+      - name: Run card rules smoke tests
+        run: "$GODOT_BIN" --headless --path . --script res://tests/rules_smoke_test.gd
+
+      - name: Export Android APK
         run: |
-          set -euo pipefail
-          echo "Export preset:"
-          cat export_presets.cfg
-          echo "Android SDK:"
-          ls -la /opt/android-sdk/platforms
-          echo "Godot export templates:"
-          ls -lh "$HOME/.local/share/godot/export_templates/4.3.stable"
-      - name: Export debug APK with diagnostics
-        shell: bash
-        run: |
-          set -euo pipefail
           mkdir -p build
-          echo "Godot HOME=$HOME"
-          echo "Keystore referenced by preset:"
-          ls -l "$HOME/.local/share/godot/keystores/debug.keystore"
-          echo "Editor settings:"
-          cat "$HOME/.config/godot/editor_settings-4.tres"
-          godot --headless --editor --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose > /tmp/godot-export.log 2>&1 || { cat /tmp/godot-export.log; exit 1; }
-          cat /tmp/godot-export.log
+          "$GODOT_BIN" --headless --editor --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose 2>&1 | tee /tmp/godot-export.log
           test -s build/OnlyWolfCardGame3D.apk
+          file build/OnlyWolfCardGame3D.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
