@@ -102,9 +102,12 @@ static func play_card(state: Dictionary, player: int, card_index: int, selected_
 static func deal_next_hands(state: Dictionary) -> Dictionary:
     if state.stock.is_empty():
         return state
+    var cards_each := min(4, int(state.stock.size() / int(state.player_count)))
+    if cards_each <= 0:
+        return state
     for p in range(state.player_count):
         state.hands[p].clear()
-        for _i in range(min(4, state.stock.size())):
+        for _i in range(cards_each):
             state.hands[p].append(state.stock.pop_front())
     state.deal_number += 1
     return state
