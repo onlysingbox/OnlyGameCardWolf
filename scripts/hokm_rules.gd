@@ -15,9 +15,12 @@ static func choose_trump(hand: Array[PlayingCard]) -> String:
             best = s
     return best
 
+static func rank_strength(rank: int) -> int:
+    return 14 if rank == 1 else rank
+
 static func compare_cards(a: PlayingCard, b: PlayingCard, lead_suit: String, trump: String) -> bool:
     if a.suit == b.suit:
-        return a.rank > b.rank
+        return rank_strength(a.rank) > rank_strength(b.rank)
     if a.suit == trump:
         return true
     if b.suit == trump:
