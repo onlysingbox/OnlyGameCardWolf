@@ -15,6 +15,10 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    env:
+      # Keep Godot's editor settings, export templates and debug keystore in the exact
+      # directory referenced by export_presets.cfg.
+      HOME: /github/home
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -50,7 +54,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/keystores" /root/.config/godot
+          echo "HOME=$HOME"
+          test "$HOME" = "/github/home"
+          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/keystores"
           JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -63,6 +69,10 @@ jobs:
             keytool -genkeypair -v -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
           fi
           test -s "$HOME/.local/share/godot/keystores/debug.keystore"
+          keytool -list -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey
+          test -s "$HOME/.config/godot/editor_settings-4.tres"
+          grep -F \"/usr/lib/android-sdk\" "$HOME/.config/godot/editor_settings-4.tres"
+          grep -F "$JAVA_HOME" "$HOME/.config/godot/editor_settings-4.tres"
           test -d "$HOME/.local/share/godot/export_templates/4.3.stable"
           echo "JAVA_HOME=$JAVA_HOME"
           echo "ANDROID_SDK_ROOT=/usr/lib/android-sdk"
@@ -97,7 +107,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose > /tmp/godot-export.log 2>&1 || { cat /tmp/godot-export.log; exit 1; }
+          echo "Godot HOME=$HOME"
+          echo "Keystore referenced by preset:"
+          ls -l "$HOME/.local/share/godot/keystores/debug.keystore"
+          echo "Editor settings:"
+          cat "$HOME/.config/godot/editor_settings-4.tres"
+          godot --headless --editor --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose > /tmp/godot-export.log 2>&1 || { cat /tmp/godot-export.log; exit 1; }
           cat /tmp/godot-export.log
           test -s build/OnlyWolfCardGame3D.apk
       - name: Upload APK
