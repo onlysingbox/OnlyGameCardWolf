@@ -333,7 +333,7 @@ func ai_play_pasur_card() -> void:
             best_score = score
             best_card = i
             best_options = options
-    var chosen_indices: Array[int] = []
+    var chosen_indices: Array = []
     if not best_options.is_empty():
         chosen_indices = _indices_for_cards(state.table, [], best_options)
     state = Pasur.play_card(state, player, best_card, chosen_indices)
@@ -353,7 +353,7 @@ func _same_card_set(chosen: Array, options: Array) -> bool:
             return true
     return false
 
-func _indices_for_cards(table: Array, selected: Array[int], options: Array) -> Array[int]:
+func _indices_for_cards(table: Array, selected: Array, options: Array) -> Array:
     if not selected.is_empty():
         return selected.duplicate()
     var result: Array[int] = []
