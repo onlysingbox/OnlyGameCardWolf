@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Only Card Games 3D"
+config/name="OnlyWolfCardGame3D"
 run/main_scene="res://scenes/main.tscn"
 
 [rendering]
