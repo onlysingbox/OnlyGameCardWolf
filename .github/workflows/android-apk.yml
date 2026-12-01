@@ -7,6 +7,7 @@ on:
     paths:
       - "project.godot"
       - "export_presets.cfg"
+      - "assets/**"
       - "scenes/**"
       - "scripts/**"
       - ".github/workflows/android-apk.yml"
@@ -18,31 +19,38 @@ jobs:
       image: barichello/godot-ci:4.3
     steps:
       - name: Install archive download tools
+        shell: bash
         run: |
+          set -euo pipefail
           apt-get update
           apt-get install -y --no-install-recommends curl unzip
       - name: Download repository source
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           curl -fL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/onlysingbox/OnlyWolfCardGame3D/zipball/refs/heads/main -o /tmp/source.zip
           mkdir -p /tmp/source
           unzip -q /tmp/source.zip -d /tmp/source
           source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           cp -a "$source_dir"/. .
-      - name: Prepare Godot Android export environment
+      - name: Install matching Godot Android export templates
+        shell: bash
         run: |
-          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
-          if [ -d /root/.config/godot ]; then
-            cp -a /root/.config/godot "$HOME/.config/godot"
-          fi
-          if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
-            cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
-          fi
-          if [ ! -f /root/debug.keystore ]; then
-            keytool -genkeypair -v -keystore /root/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-          fi
-          mkdir -p "$HOME/.config/godot"
+          set -euo pipefail
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          curl -fL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/godot-templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          test -s /tmp/godot-templates/templates/android_debug.apk
+          test -s /tmp/godot-templates/templates/android_release.apk
+          cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+      - name: Configure Android SDK, Java and debug signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot" /root/.config/godot
           JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -51,22 +59,44 @@ jobs:
           export/android/android_sdk_path = "/usr/lib/android-sdk"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
-          echo "Configured Android SDK: /usr/lib/android-sdk"
-          echo "Configured Java SDK: $JAVA_HOME"
+          if [ ! -s /root/debug.keystore ]; then
+            keytool -genkeypair -v -keystore /root/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          test -s /root/debug.keystore
           test -d "$HOME/.local/share/godot/export_templates/4.3.stable"
+          echo "JAVA_HOME=$JAVA_HOME"
+          echo "ANDROID_SDK_ROOT=/usr/lib/android-sdk"
       - name: Install Android SDK components required by Godot
+        shell: bash
         run: |
+          set -euo pipefail
           yes | sdkmanager --sdk_root="/usr/lib/android-sdk" --licenses >/dev/null
           sdkmanager --sdk_root="/usr/lib/android-sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-33" "build-tools;33.0.2"
           test -d /usr/lib/android-sdk/platforms/android-34
           test -d /usr/lib/android-sdk/build-tools/34.0.0
-      - name: Import Godot project and print export diagnostics
+      - name: Import Godot project and print diagnostics
+        shell: bash
         run: |
-          godot --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-import.log
+          set -euo pipefail
+          godot --headless --editor --path . --quit --verbose > /tmp/godot-import.log 2>&1 || { cat /tmp/godot-import.log; exit 1; }
+          cat /tmp/godot-import.log
+      - name: Validate Android export preset
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Export preset:"
+          cat export_presets.cfg
+          echo "Android SDK:"
+          ls -la /usr/lib/android-sdk/platforms
+          echo "Godot export templates:"
+          ls -lh "$HOME/.local/share/godot/export_templates/4.3.stable"
       - name: Export debug APK with diagnostics
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose 2>&1 | tee /tmp/godot-export.log
+          godot --headless --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose > /tmp/godot-export.log 2>&1 || { cat /tmp/godot-export.log; exit 1; }
+          cat /tmp/godot-export.log
           test -s build/OnlyWolfCardGame3D.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
