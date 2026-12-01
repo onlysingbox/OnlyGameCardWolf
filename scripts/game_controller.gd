@@ -446,7 +446,7 @@ func _advance_pasur_round() -> void:
             var round_scores: Array = Pasur.score_round(state)
             for seat in range(state.total_scores.size()):
                 state.total_scores[seat] += int(round_scores[seat])
-            var team_scores := state.total_scores.duplicate()
+            var team_scores: Array = state.total_scores.duplicate()
             if int(state.player_count) == 4:
                 team_scores = [
                     int(state.total_scores[0]) + int(state.total_scores[2]),
