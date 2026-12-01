@@ -70,7 +70,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --sdk_root="/usr/lib/android-sdk" --licenses >/dev/null
+          set +o pipefail
+          yes | sdkmanager --sdk_root="/usr/lib/android-sdk" --licenses >/dev/null || true
+          set -o pipefail
           sdkmanager --sdk_root="/usr/lib/android-sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-33" "build-tools;33.0.2"
           test -d /usr/lib/android-sdk/platforms/android-34
           test -d /usr/lib/android-sdk/build-tools/34.0.0
