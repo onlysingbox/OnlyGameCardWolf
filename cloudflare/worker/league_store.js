@@ -88,6 +88,7 @@ export class LeagueStore extends DurableObject {
 
   async reserveRoom({ roomCode, mode, leagueId, visibility }) {
     const sql = this.ctx.storage.sql;
+    sql.exec("DELETE FROM public_rooms WHERE status='waiting' AND updated_at<?", Date.now() - 60 * 60 * 1000);
     if (visibility === "public") {
       const open = sql.exec(
         "SELECT COUNT(*) AS n FROM public_rooms WHERE mode=? AND league_id=? AND visibility='public' AND status='waiting'",
@@ -114,6 +115,7 @@ export class LeagueStore extends DurableObject {
   }
 
   async listPublicRooms({ mode, leagueId }) {
+    this.ctx.storage.sql.exec("DELETE FROM public_rooms WHERE status='waiting' AND updated_at<?", Date.now() - 60 * 60 * 1000);
     const rows = this.ctx.storage.sql.exec(
       "SELECT room_code AS roomCode,mode,league_id AS leagueId,status,player_count AS playerCount,created_at AS createdAt FROM public_rooms WHERE mode=? AND league_id=? AND visibility='public' AND status='waiting' AND player_count<? ORDER BY created_at ASC LIMIT 5",
       mode, leagueId, mode
