@@ -2,6 +2,11 @@ name: Runner diagnostic
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/runner-diagnostic.yml
   push:
     branches:
       - cloudflare-online-foundation
