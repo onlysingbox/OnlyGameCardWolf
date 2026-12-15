@@ -151,6 +151,9 @@ func send_action(action: String, payload: Dictionary = {}) -> void:
 func start_game() -> void:
     send_action("start")
 
+func next_hand() -> void:
+    send_action("next_hand")
+
 func choose_trump(suit: String) -> void:
     send_action("choose_trump", {"suit":suit})
 
