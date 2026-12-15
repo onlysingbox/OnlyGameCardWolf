@@ -7,6 +7,10 @@ signal server_message(data: Dictionary)
 signal connection_changed(connected: bool)
 signal request_failed(message: String)
 signal leagues_received(data: Dictionary)
+signal leaderboard_received(data: Dictionary)
+signal draw_status_received(data: Dictionary)
+signal public_rooms_received(data: Dictionary)
+signal profile_received(data: Dictionary)
 
 # Replace with the workers.dev URL shown after deployment.
 const API_BASE := "https://onlywolfcardgame-api.onlysingbox.workers.dev"
@@ -55,16 +59,31 @@ func _load_client_id() -> void:
         cfg.set_value("identity", "client_id", client_id)
         cfg.save("user://online.cfg")
 
-func get_leagues(mode: int = 4) -> void:
+func _get(path: String, action: String) -> void:
     if request_in_flight:
         request_failed.emit("درخواست قبلی هنوز تمام نشده است.")
         return
-    pending_request = "leagues"
+    pending_request = action
     request_in_flight = true
-    var err := http.request(API_BASE + "/api/leagues?mode=%d" % mode)
+    var err := http.request(API_BASE + path)
     if err != OK:
         request_in_flight = false
-        request_failed.emit("دریافت فهرست لیگ‌ها انجام نشد.")
+        request_failed.emit("ارتباط با سرور انجام نشد.")
+
+func get_leagues(mode: int = 4) -> void:
+    _get("/api/leagues?mode=%d" % mode, "leagues")
+
+func get_public_rooms(mode: int = 4, league_id: int = 1) -> void:
+    _get("/api/rooms?mode=%d&leagueId=%d" % [mode, league_id], "public_rooms")
+
+func get_leaderboard(mode: int = 4, league_id: int = 1) -> void:
+    _get("/api/leaderboard?mode=%d&leagueId=%d&limit=50" % [mode, league_id], "leaderboard")
+
+func get_draw_status() -> void:
+    _get("/api/draw/status", "draw_status")
+
+func get_profile() -> void:
+    _get("/api/profile?clientId=%s" % client_id.uri_encode(), "profile")
 
 func create_room(player_count: int = 4, visibility: String = "private", name: String = "بازیکن", league_id: int = 1) -> void:
     display_name = name
@@ -94,6 +113,14 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
         return
     if pending_request == "leagues":
         leagues_received.emit(data)
+    elif pending_request == "public_rooms":
+        public_rooms_received.emit(data)
+    elif pending_request == "leaderboard":
+        leaderboard_received.emit(data)
+    elif pending_request == "draw_status":
+        draw_status_received.emit(data)
+    elif pending_request == "profile":
+        profile_received.emit(data)
     elif pending_request == "create":
         room_code = str(data.get("roomCode", ""))
         room_created.emit(data)
