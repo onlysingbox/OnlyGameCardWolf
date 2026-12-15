@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { getLeagueCatalog } from "./league_rules.js";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -15,11 +16,20 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (url.pathname === "/health") return reply({ ok: true, service: "OnlyWolfCardGame" });
 
+    if (url.pathname === "/api/leagues" && request.method === "GET") {
+      const mode = Number(url.searchParams.get("mode") ?? 4);
+      try { return reply({ ok: true, ...getLeagueCatalog(mode) }); }
+      catch (error) { return reply({ ok: false, error: error.message }, 400); }
+    }
+
     if (url.pathname === "/api/rooms" && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return reply({ error: "درخواست نامعتبر است." }, 400); }
       const players = Number(body.players ?? 4);
       if (![2, 4].includes(players)) return reply({ error: "تعداد بازیکنان باید ۲ یا ۴ باشد." }, 400);
+      const leagueId = Number(body.leagueId ?? 1);
+      if (!Number.isInteger(leagueId) || leagueId < 1 || leagueId > 8) return reply({ error: "لیگ انتخاب‌شده معتبر نیست." }, 400);
+      if (leagueId !== 1) return reply({ error: "دسترسی لیگ‌های پولی هنوز فعال نشده است." }, 403);
       if (String(body.game ?? "hokm") !== "hokm") return reply({ error: "فعلاً فقط حکم آنلاین فعال است." }, 400);
       const code = code6();
       const stub = env.ROOMS.getByName(code);
@@ -166,7 +176,8 @@ export class GameRoom extends DurableObject {
       }
       const hands = Array.from({ length: Number(room.max_players) }, () => []);
       for (let n = 0; n < 5; n++) for (let s = 0; s < hands.length; s++) hands[s].push(deck.pop());
-      this._save({ phase: "choose_trump", hands, remaining: deck, trump: null, currentPlayer: 0,
+      const hakemSeat = crypto.getRandomValues(new Uint32Array(1))[0] % hands.length;
+      this._save({ phase: "choose_trump", hands, remaining: deck, trump: null, hakemSeat, currentPlayer: hakemSeat,
         trick: [], tricksWon: Array(hands.length).fill(0), tricksPlayed: 0,
         maxTricks: hands.length === 4 ? 13 : 26, winner: null }, "playing");
       this._broadcast("game_state");
