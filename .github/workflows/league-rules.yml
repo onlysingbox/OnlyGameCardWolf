@@ -1,0 +1,25 @@
+name: League rules tests
+
+on:
+  push:
+    branches: [cloudflare-online-foundation]
+    paths:
+      - "cloudflare/worker/league_rules.js"
+      - "tests/league_rules.test.js"
+      - ".github/workflows/league-rules.yml"
+  pull_request:
+    paths:
+      - "cloudflare/worker/league_rules.js"
+      - "tests/league_rules.test.js"
+      - ".github/workflows/league-rules.yml"
+
+jobs:
+  league-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test monthly draw eligibility and carry-forward
+        run: node --experimental-default-type=module --test tests/league_rules.test.js
