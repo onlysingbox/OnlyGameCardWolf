@@ -18,11 +18,12 @@ permissions:
 
 jobs:
   runner-check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Confirm runner started
+      - name: Confirm public GitHub-hosted runner
         run: |
+          set -eux
           echo "RUNNER_STARTED"
           echo "Runner: $RUNNER_NAME"
           echo "OS: $RUNNER_OS"
