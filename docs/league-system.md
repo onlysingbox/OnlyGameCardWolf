@@ -1,37 +1,41 @@
-# League and monthly ranking rules
+# League, scoring and monthly draw rules
 
-## Game modes and access
-- Online Two Player and Four Player are separate competitions with separate league rankings.
-- Each mode has eight leagues: Amateur, Bronze, Silver, Gold, Platinum, Diamond, Expert, Master.
-- Every league is configured with five room slots.
-- Amateur (league 1) is free and is excluded from the monthly draw.
-- Leagues 2-8 use a fixed league-access fee only. There is no match stake, no deduction from a losing player, no player-to-player transfer, no betting balance, and no cash-out.
-- Payment collection remains disabled until a compliant payment provider and legal review are completed. The app must not pretend a paid entitlement exists while payment is disabled.
+## Competition modes
+- Two Player and Four Player Hokm have separate rankings.
+- Eight tiers exist in each mode: Amateur, Bronze, Silver, Gold, Platinum, Diamond, Expert, Master.
+- Five public room slots are allowed per league and mode. Private invite-code rooms are separate.
+- Amateur is free. Leagues 2-8 are designed around a fixed access fee only. Payments and paid access remain disabled until provider and legal review.
 
-## Monthly draw: 70 unique eligible players required
-- There is no draw in month one or month two merely because a calendar month ended.
-- At each monthly ranking close, the top five players in each of the seven paid leagues are selected separately for Two Player and Four Player.
-- This creates up to 35 candidate places per mode and 70 candidate places overall.
-- A person is counted only once across both modes and all leagues. The draw threshold is **70 unique eligible player IDs**, not 70 accounts, matches, or duplicate ranking entries.
-- If fewer than 70 unique eligible players have qualified, **no draw is performed**. Those qualifying players are carried forward into the next month.
-- At the next monthly close, new qualifying players are combined with the carried list. If a player qualifies again, their record is updated rather than counted twice.
-- The first draw may therefore happen in month three or later. It happens only at a monthly close where the accumulated list contains at least 70 unique eligible players.
-- Once the threshold is reached, the draw may proceed from the accumulated eligible list, subject to the separate legal and prize-feature activation gate.
-- The draw is not weekly. Amateur is never included.
+## No betting
+There are no match stakes, no money deducted from a losing player, no player-to-player transfers, no wagering balance and no cash-out. A match affects only skill points and statistics.
 
-## Match scoring and prizes
-- Matches are skill/points based. Match outcomes affect points and rankings only; no money is wagered or taken from a losing player.
-- First recorded draw win: organizer-funded prize (feature disabled pending legal review).
-- Second recorded draw win: one-time free access to a league selected by the player, except Master (entitlement feature not active yet).
-- Third and later draw wins: organizer-funded prize (feature disabled pending legal review).
-- Random winner selection and cash/crypto prize payout are not active in this build. Do not activate them before legal review and explicit implementation/testing.
+## Match format and points
+- A match consists of hands; the first side to win seven hands wins the match.
+- The server validates the cards, turns, follow-suit rule, hand winners and match winner.
+- Each player on the winning side receives 3 league points and one win. Each losing player receives 0 points and one loss. Losing does not subtract points.
+- For four players, seats 0 and 2 are one side; seats 1 and 3 are the other. In two-player mode, each seat is its own side.
+- A completed match is recorded once using its room code as an idempotency key.
 
-## Rooms
-- Five room slots are configured per league and mode. A room is not considered open until matchmaking and room lifecycle are implemented.
-- Current gameplay still uses private room codes. League room matchmaking is a separate unfinished integration.
+## Identity and persistence
+- The current prototype uses a stable ID derived from a locally persisted anonymous device ID. It is not a verified account and can be lost if app data is cleared or the app is reinstalled.
+- Player profiles, match results, statistics, public room listings and draw candidate carry-forward are stored in the central SQLite-backed LeagueStore Durable Object.
+- This is a prototype identity model. Before public launch, add account authentication, recovery, abuse controls and stronger anti-cheat protections.
 
-## Integrity and persistence
-- Scores and qualification must be calculated server-side from completed, verified matches.
-- Never accept client-submitted score totals as authoritative.
-- Ties use points descending, then wins descending, then stable player ID ascending.
-- Carried monthly candidates must be persisted server-side and deduplicated by immutable player ID. The current helper implements the threshold and carry-forward merge, but durable storage for profiles, rankings, and the carry list is not yet implemented.
+## Monthly draw
+- Amateur is excluded.
+- At monthly close, the top five players in each of the seven paid leagues are selected separately for Two Player and Four Player, creating up to 70 candidate slots.
+- Candidate IDs are deduplicated across all leagues and both modes. One person can count only once.
+- The threshold is 70 unique eligible player IDs, not 70 accounts or match entries.
+- The Worker closes the previous calendar month on the first day of each month (UTC). If fewer than 70 unique candidates exist, no draw occurs; the existing candidate pool carries forward and is combined with the next monthly top-five lists.
+- When 70 unique candidates exist, status becomes ready_pending_legal_review. This does not select a winner or transfer a prize.
+- Actual random draw and all prize actions remain disabled pending legal review and explicit activation.
+
+## Tie-break
+Leaderboards sort by points descending, wins descending, matches played ascending, then stable player ID ascending.
+
+## Current limitations
+- Paid league access is disabled; all playable rooms are currently Amateur.
+- The anonymous device ID is not an account and is not fraud-resistant.
+- Public matchmaking is implemented as a basic waiting-room list, not a full queue/auto-fill system.
+- The monthly candidate list is persisted in the LeagueStore SQLite database. Actual draw execution is intentionally not implemented.
+- No cash prize, free paid-league entitlement, payment gateway, crypto, or money transfer is active.
