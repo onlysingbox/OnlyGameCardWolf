@@ -6,6 +6,7 @@ signal ticket_received(data: Dictionary)
 signal server_message(data: Dictionary)
 signal connection_changed(connected: bool)
 signal request_failed(message: String)
+signal leagues_received(data: Dictionary)
 
 # Replace with the workers.dev URL shown after deployment.
 const API_BASE := "https://onlywolfcardgame-api.onlysingbox.workers.dev"
@@ -54,9 +55,20 @@ func _load_client_id() -> void:
         cfg.set_value("identity", "client_id", client_id)
         cfg.save("user://online.cfg")
 
-func create_room(player_count: int = 4, visibility: String = "private", name: String = "بازیکن") -> void:
+func get_leagues(mode: int = 4) -> void:
+    if request_in_flight:
+        request_failed.emit("درخواست قبلی هنوز تمام نشده است.")
+        return
+    pending_request = "leagues"
+    request_in_flight = true
+    var err := http.request(API_BASE + "/api/leagues?mode=%d" % mode)
+    if err != OK:
+        request_in_flight = false
+        request_failed.emit("دریافت فهرست لیگ‌ها انجام نشد.")
+
+func create_room(player_count: int = 4, visibility: String = "private", name: String = "بازیکن", league_id: int = 1) -> void:
     display_name = name
-    _post("/api/rooms", {"game":"hokm","players":player_count,"visibility":visibility}, "create")
+    _post("/api/rooms", {"game":"hokm","players":player_count,"visibility":visibility,"leagueId":league_id}, "create")
 
 func join_room(code: String, name: String = "بازیکن") -> void:
     room_code = code.strip_edges().to_upper()
@@ -80,7 +92,9 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
     if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300 or not (data is Dictionary):
         request_failed.emit(str(data.get("error", "ارتباط با سرور ناموفق بود.")) if data is Dictionary else "ارتباط با سرور ناموفق بود.")
         return
-    if pending_request == "create":
+    if pending_request == "leagues":
+        leagues_received.emit(data)
+    elif pending_request == "create":
         room_code = str(data.get("roomCode", ""))
         room_created.emit(data)
         join_room(room_code, display_name)
