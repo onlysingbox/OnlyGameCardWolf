@@ -59,4 +59,4 @@ Worker با نام `onlywolfcardgame-api` روی Cloudflare مستقر شده ا
 
 ## Important implementation status
 
-The league catalogue and eligibility/carry-forward helper are in the development branch. Durable storage for player profiles, server-verified match results, rankings and carried candidates; live league matchmaking; multilingual UI; payment/access entitlement integration; and actual draw execution are not complete. The existing deployed Worker has not yet been redeployed with these latest branch changes. Do not treat the new league rules as live until deployment and API tests pass.
+The league catalogue and eligibility/carry-forward helper are in the development branch. Anonymous device-based profiles, server-verified match results, rankings, public room listing and candidate carry-forward are implemented in the development branch. Full account authentication, paid-league access/payment entitlements, anti-cheat review, multilingual UI, and actual draw execution are not complete. The existing deployed Worker has not yet been redeployed with these latest branch changes. Do not treat the new league rules as live until deployment and API tests pass.
