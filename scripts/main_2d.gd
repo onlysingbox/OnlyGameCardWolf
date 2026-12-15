@@ -52,14 +52,16 @@ func _build_shell() -> void:
     top_glow.offset_bottom = 8
     top_glow.custom_minimum_size.y = 8
     ui.add_child(top_glow)
+    var margin := MarginContainer.new()
+    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    margin.add_theme_constant_override("margin_left", 24)
+    margin.add_theme_constant_override("margin_right", 24)
+    margin.add_theme_constant_override("margin_top", 20)
+    margin.add_theme_constant_override("margin_bottom", 20)
+    ui.add_child(margin)
     content = VBoxContainer.new()
-    content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     content.add_theme_constant_override("separation", 12)
-    content.add_theme_constant_override("margin_left", 24)
-    content.add_theme_constant_override("margin_right", 24)
-    content.add_theme_constant_override("margin_top", 20)
-    content.add_theme_constant_override("margin_bottom", 20)
-    ui.add_child(content)
+    margin.add_child(content)
 
 func _panel_style(color: Color = PANEL, border_color: Color = Color("#315449")) -> StyleBoxFlat:
     var style := StyleBoxFlat.new()
