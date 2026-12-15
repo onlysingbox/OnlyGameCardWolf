@@ -3,7 +3,7 @@
 ## Competition modes
 - Two Player and Four Player Hokm have separate rankings.
 - Eight tiers exist in each mode: Amateur, Bronze, Silver, Gold, Platinum, Diamond, Expert, Master.
-- Five public room slots are allowed per league and mode. Private invite-code rooms are separate.
+- Five public room slots are allowed per league and mode. Private invite-code rooms are separate. Abandoned public waiting rooms expire after one hour.
 - Amateur is free. Leagues 2-8 are designed around a fixed access fee only. Payments and paid access remain disabled until provider and legal review.
 
 ## No betting
@@ -12,7 +12,7 @@ There are no match stakes, no money deducted from a losing player, no player-to-
 ## Match format and points
 - A match consists of hands; the first side to win seven hands wins the match.
 - The server validates the cards, turns, follow-suit rule, hand winners and match winner.
-- Each player on the winning side receives 3 league points and one win. Each losing player receives 0 points and one loss. Losing does not subtract points.
+- Each player on the winning side receives 3 league points and one win. Each losing player receives 0 points and one loss. Losing does not subtract points. Three points per win is the initial configurable scoring default.
 - For four players, seats 0 and 2 are one side; seats 1 and 3 are the other. In two-player mode, each seat is its own side.
 - A completed match is recorded once using its room code as an idempotency key.
 
@@ -23,7 +23,7 @@ There are no match stakes, no money deducted from a losing player, no player-to-
 
 ## Monthly draw
 - Amateur is excluded.
-- At monthly close, the top five players in each of the seven paid leagues are selected separately for Two Player and Four Player, creating up to 70 candidate slots.
+- At monthly close, the top five players by points earned during that specific calendar month in each of the seven paid leagues are selected separately for Two Player and Four Player, creating up to 70 candidate slots.
 - Candidate IDs are deduplicated across all leagues and both modes. One person can count only once.
 - The threshold is 70 unique eligible player IDs, not 70 accounts or match entries.
 - The Worker closes the previous calendar month on the first day of each month (UTC). If fewer than 70 unique candidates exist, no draw occurs; the existing candidate pool carries forward and is combined with the next monthly top-five lists.
