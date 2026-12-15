@@ -126,6 +126,8 @@ func _header(title_text: String, back_action: Callable = Callable()) -> void:
         row.add_child(back)
 
 func _show_menu() -> void:
+    if page != "menu" and online != null:
+        online.close_connection()
     page = "menu"
     snapshot.clear()
     _clear_page()
@@ -224,6 +226,8 @@ func _on_server_message(data: Dictionary) -> void:
         chat_messages.append("%s: %s" % [str(data.get("displayName", "بازیکن")), str(data.get("text", ""))])
         if chat_messages.size() > 30:
             chat_messages.pop_front()
+        if page == "lobby":
+            _render_lobby()
     if kind == "snapshot":
         snapshot = data
         room_code = str(data.get("room", {}).get("code", room_code))
@@ -395,7 +399,7 @@ func _render_game() -> void:
         _card_face(hand_row, card, 54, 74, can_play, func(): online.play_card(int(card.get("rank", 0)), str(card.get("suit", ""))))
     if phase == "finished":
         _button(hand_stack, "بازگشت به منو", _show_menu)
-    if phase != "playing" and str(room.get("status", "")) != "playing":
+    if str(room.get("status", "")) != "playing":
         _chat_panel(hand_stack, true)
     if not notice.is_empty():
         _label(hand_stack, notice, 13, RED, true)
