@@ -23,6 +23,18 @@ export class LeagueStore extends DurableObject {
         updated_at INTEGER NOT NULL,
         PRIMARY KEY(player_id, mode, league_id)
       )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS player_monthly_stats (
+        player_id TEXT NOT NULL,
+        mode INTEGER NOT NULL,
+        league_id INTEGER NOT NULL,
+        month_id TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0,
+        wins INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        matches INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY(player_id, mode, league_id, month_id)
+      )`);
       sql.exec(`CREATE TABLE IF NOT EXISTS match_results (
         match_id TEXT PRIMARY KEY,
         mode INTEGER NOT NULL,
@@ -132,6 +144,18 @@ export class LeagueStore extends DurableObject {
            updated_at=excluded.updated_at`,
         player.playerId, mode, leagueId, won ? 3 : 0, won ? 1 : 0, won ? 0 : 1, now
       );
+      sql.exec(
+        `INSERT INTO player_monthly_stats(player_id,mode,league_id,month_id,points,wins,losses,matches,updated_at)
+         VALUES(?,?,?,?,?,?,?,1,?)
+         ON CONFLICT(player_id,mode,league_id,month_id) DO UPDATE SET
+           points=player_monthly_stats.points+excluded.points,
+           wins=player_monthly_stats.wins+excluded.wins,
+           losses=player_monthly_stats.losses+excluded.losses,
+           matches=player_monthly_stats.matches+1,
+           updated_at=excluded.updated_at`,
+        player.playerId, mode, leagueId, new Date(now).toISOString().slice(0, 7),
+        won ? 3 : 0, won ? 1 : 0, won ? 0 : 1, now
+      );
       sql.exec("UPDATE player_profiles SET display_name=?,updated_at=? WHERE player_id=?",
         String(player.displayName ?? "Player").slice(0, 24), now, player.playerId);
     }
@@ -177,10 +201,10 @@ export class LeagueStore extends DurableObject {
       for (let leagueId = 2; leagueId <= 8; leagueId++) {
         const top = sql.exec(
           `SELECT s.player_id AS playerId,p.display_name AS displayName,s.points,s.wins
-           FROM player_stats s JOIN player_profiles p ON p.player_id=s.player_id
-           WHERE s.mode=? AND s.league_id=?
+           FROM player_monthly_stats s JOIN player_profiles p ON p.player_id=s.player_id
+           WHERE s.mode=? AND s.league_id=? AND s.month_id=?
            ORDER BY s.points DESC,s.wins DESC,s.player_id ASC LIMIT 5`,
-          mode, leagueId
+          mode, leagueId, monthId
         ).toArray();
         for (const player of top) {
           sql.exec(
