@@ -1,50 +1,47 @@
-name: Build Android APK
+name: Build and test OnlyGameCardWolf Android APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main, cloudflare-online-foundation]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: onlygamecardwolf-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    env:
-      HOME: /github/home
-    container:
-      image: barichello/godot-ci:4.3
+  test-and-build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
     steps:
-      - name: Install archive download tools
-        shell: bash
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl unzip
+
+      - name: Install Godot 4.3
         run: |
           set -euo pipefail
-          apt-get update
-          apt-get install -y --no-install-recommends curl unzip
-      - name: Download exact repository revision
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          REVISION: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          curl -fL --retry 3 --retry-delay 2 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$REPOSITORY/zipball/$REVISION" \
-            -o /tmp/source.zip
-          mkdir -p /tmp/source
-          unzip -q /tmp/source.zip -d /tmp/source
-          source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          test -n "$source_dir"
-          cp -a "$source_dir"/. .
-          rm -rf /tmp/source /tmp/source.zip
-      - name: Install matching Godot Android export templates
-        shell: bash
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 0755 /tmp/godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+
+      - name: Install Godot Android export templates
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
@@ -52,68 +49,52 @@ jobs:
           mkdir -p /tmp/godot-templates
           unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
           test -s /tmp/godot-templates/templates/android_debug.apk
-          test -s /tmp/godot-templates/templates/android_release.apk
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
-          rm -rf /tmp/godot-templates.tpz /tmp/godot-templates
-          df -h /
-      - name: Install official Android SDK and configure Godot
-        shell: bash
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build packages
         run: |
           set -euo pipefail
-          ANDROID_SDK_ROOT="/opt/android-sdk"
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          curl -fL --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/android-cmdline-tools.zip
-          mkdir -p /tmp/android-cmdline-tools
-          unzip -q /tmp/android-cmdline-tools.zip -d /tmp/android-cmdline-tools
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-          cp -a /tmp/android-cmdline-tools/cmdline-tools/. "$ANDROID_SDK_ROOT/cmdline-tools/latest/"
-          rm -rf /tmp/android-cmdline-tools.zip /tmp/android-cmdline-tools
-          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
-          set +o pipefail
-          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
-          set -o pipefail
-          sdkmanager --sdk_root="$ANDROID_SDK_ROOT" \
-            "platform-tools" "platforms;android-34" "build-tools;34.0.0" \
-            "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
-          JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313"
+
+      - name: Configure Godot Android paths and debug key
+        run: |
+          set -euo pipefail
           mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/keystores"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
-          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
           keytool -genkeypair -v -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-          test -s "$HOME/.local/share/godot/keystores/debug.keystore"
-      - name: Configure debug keystore path
-        shell: bash
-        run: |
-          set -euo pipefail
           sed -i "s#^keystore/debug=.*#keystore/debug=\"$HOME/.local/share/godot/keystores/debug.keystore\"#" export_presets.cfg
+
       - name: Import project and parse scripts
-        shell: bash
-        run: |
-          set -euo pipefail
-          godot --headless --editor --path . --quit --verbose
-      - name: Run card rules smoke tests
-        shell: bash
-        timeout-minutes: 4
-        run: |
-          set -euo pipefail
-          timeout 180s godot --headless --path . --script res://tests/rules_smoke_test.gd
-      - name: Export Android APK
-        shell: bash
+        run: godot --headless --editor --path . --quit --verbose
+
+      - name: Run Godot card rules smoke tests
+        run: timeout 180s godot --headless --path . --script res://tests/rules_smoke_test.gd
+
+      - name: Run Worker league tests
+        run: node --experimental-default-type=module --test tests/league_rules.test.js
+
+      - name: Export Android debug APK
         run: |
           set -euo pipefail
           mkdir -p build
           godot --headless --editor --path . --export-debug "Android" build/OnlyGameCardWolf.apk --verbose
           test -s build/OnlyGameCardWolf.apk
           file build/OnlyGameCardWolf.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: OnlyGameCardWolf-debug-apk
+          name: OnlyGameCardWolf-0.2.0-debug-apk
           path: build/OnlyGameCardWolf.apk
           if-no-files-found: error
           retention-days: 14
