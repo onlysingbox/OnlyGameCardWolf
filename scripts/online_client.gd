@@ -1,0 +1,112 @@
+class_name OnlineGameClient
+extends Node
+
+signal room_created(data: Dictionary)
+signal ticket_received(data: Dictionary)
+signal server_message(data: Dictionary)
+signal connection_changed(connected: bool)
+signal request_failed(message: String)
+
+# Replace with the workers.dev URL shown after deployment.
+const API_BASE := "https://onlywolfcardgame-api.workers.dev"
+
+var http: HTTPRequest
+var socket := WebSocketPeer.new()
+var room_code := ""
+var player_token := ""
+var player_id := ""
+var seat := -1
+var display_name := "بازیکن"
+var client_id := ""
+var pending_request := ""
+
+func _ready() -> void:
+    http = HTTPRequest.new()
+    http.timeout = 15.0
+    add_child(http)
+    http.request_completed.connect(_on_request_completed)
+    _load_client_id()
+
+func _process(_delta: float) -> void:
+    var state := socket.get_ready_state()
+    if state == WebSocketPeer.STATE_CONNECTING or state == WebSocketPeer.STATE_OPEN:
+        socket.poll()
+        if socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+            while socket.get_available_packet_count() > 0:
+                var parsed = JSON.parse_string(socket.get_packet().get_string_from_utf8())
+                if parsed is Dictionary:
+                    server_message.emit(parsed)
+        elif socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+            connection_changed.emit(false)
+
+func _load_client_id() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load("user://online.cfg") == OK:
+        client_id = str(cfg.get_value("identity", "client_id", ""))
+    if client_id.is_empty():
+        client_id = Crypto.new().generate_random_bytes(16).hex_encode()
+        cfg.set_value("identity", "client_id", client_id)
+        cfg.save("user://online.cfg")
+
+func create_room(player_count: int = 4, visibility: String = "private", name: String = "بازیکن") -> void:
+    display_name = name
+    _post("/api/rooms", {"game":"hokm","players":player_count,"visibility":visibility}, "create")
+
+func join_room(code: String, name: String = "بازیکن") -> void:
+    room_code = code.strip_edges().to_upper()
+    display_name = name
+    _post("/api/rooms/%s/ticket" % room_code, {"displayName":display_name,"clientId":client_id}, "ticket")
+
+func _post(path: String, payload: Dictionary, action: String) -> void:
+    if http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        request_failed.emit("درخواست قبلی هنوز تمام نشده است.")
+        return
+    pending_request = action
+    var err := http.request(API_BASE + path, PackedStringArray(["Content-Type: application/json"]), HTTPClient.METHOD_POST, JSON.stringify(payload))
+    if err != OK:
+        request_failed.emit("ارسال درخواست به سرور انجام نشد.")
+
+func _on_request_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    var data = JSON.parse_string(body.get_string_from_utf8())
+    if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300 or not (data is Dictionary):
+        request_failed.emit(str(data.get("error", "ارتباط با سرور ناموفق بود.")) if data is Dictionary else "ارتباط با سرور ناموفق بود.")
+        return
+    if pending_request == "create":
+        room_code = str(data.get("roomCode", ""))
+        room_created.emit(data)
+        join_room(room_code, display_name)
+    elif pending_request == "ticket":
+        player_token = str(data.get("token", ""))
+        player_id = str(data.get("playerId", ""))
+        seat = int(data.get("seat", -1))
+        ticket_received.emit(data)
+        _connect_socket()
+
+func _connect_socket() -> void:
+    var base := API_BASE.replace("https://", "wss://").replace("http://", "ws://")
+    var err := socket.connect_to_url("%s/ws/%s?token=%s" % [base, room_code, player_token])
+    if err != OK:
+        request_failed.emit("اتصال زنده به اتاق برقرار نشد.")
+
+func send_action(action: String, payload: Dictionary = {}) -> void:
+    if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+        request_failed.emit("اتصال بازی برقرار نیست.")
+        return
+    var message := payload.duplicate(true)
+    message["type"] = action
+    socket.send_text(JSON.stringify(message))
+
+func start_game() -> void:
+    send_action("start")
+
+func choose_trump(suit: String) -> void:
+    send_action("choose_trump", {"suit":suit})
+
+func play_card(rank: int, suit: String) -> void:
+    send_action("play_card", {"cardId":"%d_%s" % [rank,suit]})
+
+func send_chat(message: String) -> void:
+    send_action("chat", {"text":message})
+
+func close_connection() -> void:
+    socket.close()
