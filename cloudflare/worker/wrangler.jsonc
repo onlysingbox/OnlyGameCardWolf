@@ -9,7 +9,16 @@
     "traces": { "enabled": true, "head_sampling_rate": 0.1 }
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "GameRoom" },
+      { "name": "LEAGUES", "class_name": "LeagueStore" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["LeagueStore"] }
+  ],
+  "triggers": {
+    "crons": ["0 0 1 * *"]
+  }
 }
