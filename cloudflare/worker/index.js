@@ -253,7 +253,7 @@ export class GameRoom extends DurableObject {
       const hakemSeat = crypto.getRandomValues(new Uint32Array(1))[0] % hands.length;
       this._save({ phase: "choose_trump", hands, remaining: deck, trump: null, hakemSeat, currentPlayer: hakemSeat,
         trick: [], tricksWon: Array(hands.length).fill(0), tricksPlayed: 0,
-        maxTricks: hands.length === 4 ? 13 : 26, winner: null, statsRecorded: false }, "playing");
+        maxTricks: hands.length === 4 ? 13 : 26, winner: null, statsRecorded: false, handNumber: 1, matchScore: [0, 0], handWinner: null }, "playing");
       await this.env.LEAGUES.getByName("global").updateRoom({ roomCode: room.code, status: "playing", playerCount: this._players().length });
       this._broadcast("game_state");
       return;
@@ -261,6 +261,36 @@ export class GameRoom extends DurableObject {
 
     const state = this._state();
     if (!state) throw new Error("بازی هنوز شروع نشده است.");
+
+    if (data.type === "next_hand") {
+      if (state.phase !== "hand_finished") throw new Error("دست قبلی هنوز تمام نشده است.");
+      if (seat !== 0) throw new Error("فقط سازنده اتاق می‌تواند دست بعدی را شروع کند.");
+      const deck = [];
+      for (const suit of ["S","H","D","C"]) for (let rank = 2; rank <= 14; rank++) deck.push({ suit, rank });
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      const hands = Array.from({ length: Number(room.max_players) }, () => []);
+      for (let n = 0; n < 5; n++) for (let s = 0; s < hands.length; s++) hands[s].push(deck.pop());
+      const hakemSeat = crypto.getRandomValues(new Uint32Array(1))[0] % hands.length;
+      state.phase = "choose_trump";
+      state.hands = hands;
+      state.remaining = deck;
+      state.trump = null;
+      state.hakemSeat = hakemSeat;
+      state.currentPlayer = hakemSeat;
+      state.trick = [];
+      state.tricksWon = Array(hands.length).fill(0);
+      state.tricksPlayed = 0;
+      state.maxTricks = hands.length === 4 ? 13 : 26;
+      state.winner = null;
+      state.handWinner = null;
+      state.handNumber = Number(state.handNumber ?? 1) + 1;
+      this._save(state, "playing");
+      this._broadcast("game_state");
+      return;
+    }
 
     if (data.type === "choose_trump") {
       if (state.phase !== "choose_trump" || seat !== state.hakemSeat) throw new Error("فقط حاکم می‌تواند حکم را انتخاب کند.");
@@ -298,12 +328,22 @@ export class GameRoom extends DurableObject {
         if (state.tricksPlayed >= state.maxTricks) {
           const a = state.hands.length === 4 ? state.tricksWon[0] + state.tricksWon[2] : state.tricksWon[0];
           const b = state.hands.length === 4 ? state.tricksWon[1] + state.tricksWon[3] : state.tricksWon[1];
-          state.phase = "finished";
-          state.winner = a > b ? 0 : 1;
-          state.statsRecorded = false;
-          this._save(state, "finished");
-          await this._recordFinishedMatch();
-          this._broadcast("game_finished");
+          state.handWinner = a > b ? 0 : 1;
+          state.matchScore = state.matchScore ?? [0, 0];
+          state.matchScore[state.handWinner] = Number(state.matchScore[state.handWinner] ?? 0) + 1;
+          if (state.matchScore[state.handWinner] >= 7) {
+            state.phase = "finished";
+            state.winner = state.handWinner;
+            state.statsRecorded = false;
+            this._save(state, "finished");
+            await this._recordFinishedMatch();
+            this._broadcast("game_finished");
+          } else {
+            state.phase = "hand_finished";
+            state.winner = null;
+            this._save(state, "playing");
+            this._broadcast("game_state");
+          }
           return;
         }
       } else {
@@ -373,7 +413,7 @@ export class GameRoom extends DurableObject {
     let game = null;
     if (state) game = { phase: state.phase, hand: state.hands[Number(p.seat)], handCounts: state.hands.map(h => h.length),
       trump: state.trump, hakemSeat: state.hakemSeat, currentPlayer: state.currentPlayer, trick: state.trick,
-      tricksWon: state.tricksWon, tricksPlayed: state.tricksPlayed, winner: state.winner };
+      tricksWon: state.tricksWon, tricksPlayed: state.tricksPlayed, winner: state.winner, handWinner: state.handWinner, handNumber: state.handNumber, matchScore: state.matchScore };
     this._send(ws, { type: "snapshot", room: { code: r.code, status: r.status, maxPlayers: Number(r.max_players), visibility: r.visibility },
       self: { playerId, seat: Number(p.seat), displayName: p.display_name }, players, game });
   }
