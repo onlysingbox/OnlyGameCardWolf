@@ -17,6 +17,8 @@ var join_code_input: LineEdit
 var room_info_label: Label
 var content: VBoxContainer
 var notice_label: Label
+var league_catalog: Array = []
+var league_mode: int = 4
 
 const BG := Color("#0b1715")
 const PANEL := Color("#142723")
@@ -35,6 +37,7 @@ func _ready() -> void:
     online.server_message.connect(_on_server_message)
     online.connection_changed.connect(_on_connection_changed)
     online.request_failed.connect(_on_request_failed)
+    online.leagues_received.connect(_on_leagues_received)
     _build_shell()
     _show_menu()
 
@@ -163,7 +166,8 @@ func _show_menu() -> void:
     count_picker.select(0 if player_count == 4 else 1)
     count_picker.item_selected.connect(func(index: int): player_count = 4 if index == 0 else 2)
     stack.add_child(count_picker)
-    _button(stack, "ساخت اتاق خصوصی", _create_room, true)
+    _button(stack, "مشاهده لیگ‌ها", _open_leagues, true)
+    _button(stack, "ساخت اتاق خصوصی در آماتور", _create_room)
     _label(stack, "یا ورود به اتاق با کد", 15, MUTED, true)
     join_code_input = LineEdit.new()
     join_code_input.placeholder_text = "کد ۶ رقمی اتاق"
@@ -219,8 +223,10 @@ func _on_request_failed(message: String) -> void:
         _show_menu()
     elif page == "lobby":
         _render_lobby()
+    elif page == "leagues":
+        _render_leagues()
     else:
-        _render_game()
+        _show_menu()
 
 func _on_server_message(data: Dictionary) -> void:
     var kind := str(data.get("type", ""))
@@ -249,6 +255,68 @@ func _on_server_message(data: Dictionary) -> void:
             _render_game()
         else:
             _render_lobby()
+
+func _open_leagues() -> void:
+    player_name = name_input.text.strip_edges()
+    if player_name.is_empty():
+        player_name = "Wolf"
+    league_mode = player_count
+    page = "loading_leagues"
+    notice = "در حال دریافت لیگ‌ها..."
+    _clear_page()
+    _header("لیگ‌ها", _show_menu)
+    _label(content, notice, 18, GOLD, true)
+    online.get_leagues(league_mode)
+
+func _on_leagues_received(data: Dictionary) -> void:
+    league_catalog = data.get("leagues", [])
+    page = "leagues"
+    _render_leagues()
+
+func _render_leagues() -> void:
+    page = "leagues"
+    _clear_page()
+    _header("لیگ‌های %s" % ("دونفره" if league_mode == 2 else "چهارنفره"), _show_menu)
+    _label(content, "آماتور رایگان است. لیگ‌های ۲ تا ۸ فقط کارمزد ثابت دسترسی دارند؛ پرداخت هنوز فعال نشده است. مسابقه‌ها کاملاً امتیازی هستند.", 14, MUTED, true)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    content.add_child(scroll)
+    var list := VBoxContainer.new()
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    list.add_theme_constant_override("separation", 10)
+    scroll.add_child(list)
+    for league in league_catalog:
+        var league_id := int(league.get("id", 0))
+        var panel := PanelContainer.new()
+        panel.add_theme_stylebox_override("panel", _panel_style(PANEL_LIGHT, GOLD if league_id == 1 else Color("#315449")))
+        list.add_child(panel)
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", 12)
+        panel.add_child(row)
+        var details := VBoxContainer.new()
+        details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(details)
+        _label(details, "%d. %s" % [league_id, str(league.get("name", "League"))], 18, GOLD)
+        var access_text := "رایگان" if str(league.get("access", "")) == "free" else "کارمزد ثابت دسترسی | پرداخت غیرفعال"
+        _label(details, "%s  •  ۵ جایگاه اتاق" % access_text, 13, MUTED)
+        var enter := Button.new()
+        enter.custom_minimum_size = Vector2(190, 48)
+        if league_id == 1:
+            enter.text = "ورود به آماتور"
+            enter.pressed.connect(Callable(self, "_enter_league").bind(league_id))
+        else:
+            enter.text = "فعلاً قفل است"
+            enter.disabled = true
+        row.add_child(enter)
+
+func _enter_league(league_id: int) -> void:
+    if league_id != 1:
+        notice = "دسترسی پولی تا زمان فعال‌شدن درگاه و تأییدهای لازم غیرفعال است."
+        _render_leagues()
+        return
+    online.create_room(player_count, "private", player_name, league_id)
+    notice = "در حال ساخت اتاق آماتور..."
 
 func _show_lobby() -> void:
     page = "lobby"
