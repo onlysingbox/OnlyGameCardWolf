@@ -107,13 +107,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          godot --headless --editor --path . --export-debug "Android" build/OnlyWolfCardGame3D.apk --verbose
+          godot --headless --editor --path . --export-debug "Android" build/OnlyGameCardWolf.apk --verbose
           test -s build/OnlyWolfCardGame3D.apk
           file build/OnlyWolfCardGame3D.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: OnlyWolfCardGame3D-debug-apk
+          name: OnlyGameCardWolf-debug-apk
           path: build/OnlyWolfCardGame3D.apk
           if-no-files-found: error
           retention-days: 14
