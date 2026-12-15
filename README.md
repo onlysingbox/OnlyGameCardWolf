@@ -8,6 +8,7 @@
 - ورود به اتاق با کد شش‌کاراکتری
 - میز بازی دوبعدی، نمایش دست بازیکن و کارت‌های بازی‌شده
 - انتخاب تصادفی حاکم و انتخاب خال حکم
+- مسابقه هفت‌دستی؛ اولین تیمی که هفت دست ببرد برنده مسابقه است
 - اعتبارسنجی نوبت و پیروی از خال در سمت سرور
 - مخفی ماندن کارت‌های دست حریف
 - صدور توکن اتصال و بازیابی صندلی با شناسه ثابت نصب
@@ -26,8 +27,11 @@ Worker با نام `onlywolfcardgame-api` روی Cloudflare مستقر شده ا
 
 - API: https://onlywolfcardgame-api.onlysingbox.workers.dev
 - Health endpoint: https://onlywolfcardgame-api.onlysingbox.workers.dev/health
-- Durable Objects با ذخیره‌سازی SQLite برای هر اتاق
+- Durable Objects با SQLite برای اتاق‌ها و یک مخزن مرکزی لیگ‌ها
 - WebSocket برای همگام‌سازی زنده بازیکنان
+- پروفایل ناشناس مبتنی بر شناسه دستگاه، آمار مسابقه و جدول امتیازات
+- اتاق عمومی آماتور با حداکثر پنج اتاق منتظر در هر حالت بازی و پاک‌سازی اتاق‌های رهاشده
+- بستن ماهانه رتبه‌بندی و نگهداری فهرست واجدان شرایط قرعه‌کشی
 - کد Worker: `cloudflare/worker/`
 - کلاینت Godot: `scripts/online_client.gd`
 
@@ -39,9 +43,9 @@ Worker با نام `onlywolfcardgame-api` روی Cloudflare مستقر شده ا
 
 ## موارد باقی‌مانده پیش از انتشار
 
-- فهرست اتاق‌های عمومی و Matchmaking خودکار
-- حساب کاربری، پروفایل، دوستان و رتبه‌بندی
-- تکمیل مسابقه چنددستی تا ۷ دست و تطبیق دقیق قوانین حکم دونفره با نسخه آفلاین قبلی
+- Matchmaking کامل و پرکردن خودکار اتاق‌ها
+- حساب کاربری تأییدشده، بازیابی حساب و فهرست دوستان
+- تطبیق کامل قوانین حکم دونفره با نسخه آفلاین و آزمون چنددستگاهی
 - محدودسازی درخواست‌ها، گزارش تخلف و کنترل سوءاستفاده
 - آزمون end-to-end چند دستگاه و ساخت APK Release با کلید امضای اصلی
 
@@ -50,13 +54,13 @@ Worker با نام `onlywolfcardgame-api` روی Cloudflare مستقر شده ا
 ## League system (development foundation)
 
 - Eight tiers are defined for both online modes: Amateur, Bronze, Silver, Gold, Platinum, Diamond, Expert, Master.
-- Five room slots are configured for each league and mode.
+- Five public room slots are configured for each league and mode; abandoned waiting rooms expire after one hour.
 - Amateur is free. Leagues 2-8 use a fixed access fee only; no match stakes, loser deductions, player transfers, or betting balance.
 - Payment collection is disabled until legal/provider review.
-- Monthly draw candidates are selected from the top five of each paid league in each mode. Amateur is excluded.
+- Monthly draw candidates are selected from the top five by that month's earned points in each paid league and mode. Amateur is excluded.
 - A draw is blocked until there are at least 70 unique eligible player IDs. If a month closes below 70, candidates carry forward; repeated players count once. The first draw can therefore occur in month three or later.
 - Draw execution and prizes remain disabled pending legal review. The rule helper is in `cloudflare/worker/league_rules.js`.
 
 ## Important implementation status
 
-The league catalogue and eligibility/carry-forward helper are in the development branch. Anonymous device-based profiles, server-verified match results, rankings, public room listing and candidate carry-forward are implemented in the development branch. Full account authentication, paid-league access/payment entitlements, anti-cheat review, multilingual UI, and actual draw execution are not complete. The existing deployed Worker has not yet been redeployed with these latest branch changes. Do not treat the new league rules as live until deployment and API tests pass.
+The league catalogue, anonymous device-based profiles, server-verified match results, statistics, public room listing, monthly rankings and candidate carry-forward are implemented in the development branch. Worker version 4 is deployed with the LeagueStore Durable Object binding and monthly cron trigger. Full account authentication, paid-league access/payment entitlements, anti-cheat review, multilingual UI, full queue matchmaking and actual draw execution are not complete. The public API and WebSocket routes still need end-to-end testing on real devices. GitHub Actions has not produced an APK artifact because its jobs repeatedly failed before any steps started; no installable APK is available yet.
