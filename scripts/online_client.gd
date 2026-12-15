@@ -20,6 +20,7 @@ var display_name := "بازیکن"
 var client_id := ""
 var pending_request := ""
 var was_connected := false
+var request_in_flight := false
 
 func _ready() -> void:
     http = HTTPRequest.new()
@@ -63,15 +64,18 @@ func join_room(code: String, name: String = "بازیکن") -> void:
     _post("/api/rooms/%s/ticket" % room_code, {"displayName":display_name,"clientId":client_id}, "ticket")
 
 func _post(path: String, payload: Dictionary, action: String) -> void:
-    if http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+    if request_in_flight:
         request_failed.emit("درخواست قبلی هنوز تمام نشده است.")
         return
     pending_request = action
+    request_in_flight = true
     var err := http.request(API_BASE + path, PackedStringArray(["Content-Type: application/json"]), HTTPClient.METHOD_POST, JSON.stringify(payload))
     if err != OK:
+        request_in_flight = false
         request_failed.emit("ارسال درخواست به سرور انجام نشد.")
 
 func _on_request_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    request_in_flight = false
     var data = JSON.parse_string(body.get_string_from_utf8())
     if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300 or not (data is Dictionary):
         request_failed.emit(str(data.get("error", "ارتباط با سرور ناموفق بود.")) if data is Dictionary else "ارتباط با سرور ناموفق بود.")
@@ -88,6 +92,8 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
         _connect_socket()
 
 func _connect_socket() -> void:
+    socket = WebSocketPeer.new()
+    was_connected = false
     var base := API_BASE.replace("https://", "wss://").replace("http://", "ws://")
     var err := socket.connect_to_url("%s/ws/%s?token=%s" % [base, room_code, player_token])
     if err != OK:
@@ -113,5 +119,10 @@ func play_card(rank: int, suit: String) -> void:
 func send_chat(message: String) -> void:
     send_action("chat", {"text":message})
 
+func reconnect() -> void:
+    if not room_code.is_empty():
+        join_room(room_code, display_name)
+
 func close_connection() -> void:
     socket.close()
+    was_connected = false
