@@ -19,6 +19,11 @@ var content: VBoxContainer
 var notice_label: Label
 var league_catalog: Array = []
 var league_mode: int = 4
+var selected_league_id: int = 1
+var public_room_rows: Array = []
+var leaderboard_rows: Array = []
+var draw_status: Dictionary = {}
+var profile_data: Dictionary = {}
 
 const BG := Color("#0b1715")
 const PANEL := Color("#142723")
@@ -38,6 +43,10 @@ func _ready() -> void:
     online.connection_changed.connect(_on_connection_changed)
     online.request_failed.connect(_on_request_failed)
     online.leagues_received.connect(_on_leagues_received)
+    online.public_rooms_received.connect(_on_public_rooms_received)
+    online.leaderboard_received.connect(_on_leaderboard_received)
+    online.draw_status_received.connect(_on_draw_status_received)
+    online.profile_received.connect(_on_profile_received)
     _build_shell()
     _show_menu()
 
@@ -168,6 +177,11 @@ func _show_menu() -> void:
     stack.add_child(count_picker)
     _button(stack, "مشاهده لیگ‌ها", _open_leagues, true)
     _button(stack, "ساخت اتاق خصوصی در آماتور", _create_room)
+    _button(stack, "ساخت اتاق عمومی در آماتور", _create_public_room)
+    _button(stack, "اتاق‌های عمومی آماتور", _open_public_rooms)
+    _button(stack, "جدول امتیازات", _open_leaderboard)
+    _button(stack, "وضعیت قرعه‌کشی ماهانه", _open_draw_status)
+    _button(stack, "پروفایل بازیکن", _open_profile)
     _label(stack, "یا ورود به اتاق با کد", 15, MUTED, true)
     join_code_input = LineEdit.new()
     join_code_input.placeholder_text = "کد ۶ رقمی اتاق"
@@ -188,6 +202,13 @@ func _create_room() -> void:
         player_name = "Wolf"
     online.create_room(player_count, "private", player_name)
     notice = "در حال ساخت اتاق و اتصال به سرور..."
+
+func _create_public_room() -> void:
+    player_name = name_input.text.strip_edges()
+    if player_name.is_empty():
+        player_name = "Wolf"
+    online.create_room(player_count, "public", player_name, 1)
+    notice = "در حال ساخت اتاق عمومی آماتور..."
 
 func _join_room() -> void:
     player_name = name_input.text.strip_edges()
@@ -225,6 +246,14 @@ func _on_request_failed(message: String) -> void:
         _render_lobby()
     elif page == "leagues":
         _render_leagues()
+    elif page == "public_rooms":
+        _render_public_rooms()
+    elif page == "leaderboard":
+        _render_leaderboard()
+    elif page == "draw_status":
+        _render_draw_status()
+    elif page == "profile":
+        _render_profile()
     else:
         _show_menu()
 
@@ -267,6 +296,145 @@ func _open_leagues() -> void:
     _header("لیگ‌ها", _show_menu)
     _label(content, notice, 18, GOLD, true)
     online.get_leagues(league_mode)
+
+
+func _open_public_rooms() -> void:
+    player_name = name_input.text.strip_edges()
+    if player_name.is_empty():
+        player_name = "Wolf"
+    league_mode = player_count
+    selected_league_id = 1
+    page = "loading_rooms"
+    _clear_page()
+    _header("اتاق‌های عمومی آماتور", _show_menu)
+    _label(content, "در حال دریافت اتاق‌های منتظر...", 17, GOLD, true)
+    online.get_public_rooms(league_mode, selected_league_id)
+
+func _on_public_rooms_received(data: Dictionary) -> void:
+    public_room_rows = data.get("rooms", [])
+    page = "public_rooms"
+    _render_public_rooms()
+
+func _render_public_rooms() -> void:
+    page = "public_rooms"
+    _clear_page()
+    _header("اتاق‌های عمومی آماتور", _show_menu)
+    _label(content, "حالت: %s  •  حداکثر ۵ اتاق عمومی" % ("دونفره" if league_mode == 2 else "چهارنفره"), 14, MUTED, true)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    content.add_child(scroll)
+    var list := VBoxContainer.new()
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(list)
+    if public_room_rows.is_empty():
+        _label(list, "فعلاً اتاق عمومی بازی‌باز وجود ندارد.", 18, MUTED, true)
+    for room in public_room_rows:
+        var panel := PanelContainer.new()
+        panel.add_theme_stylebox_override("panel", _panel_style(PANEL_LIGHT))
+        list.add_child(panel)
+        var row := HBoxContainer.new()
+        panel.add_child(row)
+        var code := str(room.get("roomCode", ""))
+        _label(row, "اتاق %s  |  %d از %d بازیکن" % [code, int(room.get("playerCount", 0)), league_mode], 16, GOLD)
+        var spacer := Control.new()
+        spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(spacer)
+        var join := Button.new()
+        join.text = "ورود"
+        join.pressed.connect(Callable(self, "_join_public_room").bind(code))
+        row.add_child(join)
+    _button(content, "به‌روزرسانی فهرست", _open_public_rooms)
+
+func _join_public_room(code: String) -> void:
+    online.join_room(code, player_name)
+    notice = "در حال ورود به اتاق عمومی..."
+
+func _open_leaderboard() -> void:
+    player_name = name_input.text.strip_edges()
+    if player_name.is_empty():
+        player_name = "Wolf"
+    league_mode = player_count
+    selected_league_id = 1
+    page = "loading_leaderboard"
+    _clear_page()
+    _header("جدول امتیازات", _show_menu)
+    _label(content, "در حال دریافت رتبه‌بندی...", 17, GOLD, true)
+    online.get_leaderboard(league_mode, selected_league_id)
+
+func _on_leaderboard_received(data: Dictionary) -> void:
+    leaderboard_rows = data.get("leaderboard", [])
+    page = "leaderboard"
+    _render_leaderboard()
+
+func _render_leaderboard() -> void:
+    page = "leaderboard"
+    _clear_page()
+    _header("جدول امتیازات آماتور", _show_menu)
+    _label(content, "امتیاز هر برد: ۳ | باخت: بدون کسر امتیاز", 14, MUTED, true)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    content.add_child(scroll)
+    var list := VBoxContainer.new()
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(list)
+    if leaderboard_rows.is_empty():
+        _label(list, "هنوز مسابقه ثبت‌شده‌ای وجود ندارد.", 17, MUTED, true)
+    for i in range(leaderboard_rows.size()):
+        var p: Dictionary = leaderboard_rows[i]
+        _label(list, "%d. %s   |   %s امتیاز   |   %s برد از %s بازی" % [i + 1, str(p.get("displayName", "Player")), str(p.get("points", 0)), str(p.get("wins", 0)), str(p.get("matches", 0))], 16, GOLD if i < 3 else TEXT)
+
+func _open_draw_status() -> void:
+    page = "loading_draw"
+    _clear_page()
+    _header("قرعه‌کشی ماهانه", _show_menu)
+    _label(content, "در حال بررسی تعداد واجدان شرایط...", 17, GOLD, true)
+    online.get_draw_status()
+
+func _on_draw_status_received(data: Dictionary) -> void:
+    draw_status = data
+    page = "draw_status"
+    _render_draw_status()
+
+func _render_draw_status() -> void:
+    page = "draw_status"
+    _clear_page()
+    _header("قرعه‌کشی ماهانه", _show_menu)
+    var count := int(draw_status.get("eligibleCount", 0))
+    var remaining := int(draw_status.get("remaining", maxi(0, 70 - count)))
+    _label(content, "%d از ۷۰ بازیکن واجد شرایط" % count, 25, GOLD, true)
+    _label(content, "برای رسیدن به حدنصاب، %d بازیکن یکتای دیگر لازم است." % remaining, 16, MUTED, true)
+    var state_text := "آماده بررسی قانونی، اما اجرای قرعه‌کشی غیرفعال است." if bool(draw_status.get("drawAllowed", false)) else "هنوز حدنصاب ۷۰ بازیکن یکتا تکمیل نشده است."
+    _label(content, state_text, 16, TEXT, true)
+    _label(content, "ماه آخرین بررسی: %s" % str(draw_status.get("month", "هنوز شروع نشده")), 13, MUTED, true)
+    _label(content, "لیگ آماتور در قرعه‌کشی شرکت ندارد. باخت باعث کسر پول یا امتیاز نمی‌شود.", 13, MUTED, true)
+    _button(content, "به‌روزرسانی وضعیت", _open_draw_status)
+
+func _open_profile() -> void:
+    page = "loading_profile"
+    _clear_page()
+    _header("پروفایل بازیکن", _show_menu)
+    _label(content, "در حال دریافت پروفایل...", 17, GOLD, true)
+    online.get_profile()
+
+func _on_profile_received(data: Dictionary) -> void:
+    profile_data = data
+    page = "profile"
+    _render_profile()
+
+func _render_profile() -> void:
+    page = "profile"
+    _clear_page()
+    _header("پروفایل بازیکن", _show_menu)
+    if not bool(profile_data.get("ok", false)):
+        _label(content, str(profile_data.get("error", "پروفایل هنوز ساخته نشده است. برای ساخت پروفایل وارد یک اتاق شوید.")), 16, MUTED, true)
+        return
+    var p: Dictionary = profile_data.get("profile", {})
+    _label(content, str(p.get("displayName", "Player")), 24, GOLD, true)
+    var stats: Array = profile_data.get("stats", [])
+    if stats.is_empty():
+        _label(content, "هنوز مسابقه‌ای ثبت نشده است.", 16, MUTED, true)
+    for s in stats:
+        _label(content, "%s نفره | لیگ %s | %s امتیاز | %s برد | %s باخت" % [str(s.get("mode", "")), str(s.get("leagueId", "")), str(s.get("points", 0)), str(s.get("wins", 0)), str(s.get("losses", 0))], 16, TEXT)
 
 func _on_leagues_received(data: Dictionary) -> void:
     league_catalog = data.get("leagues", [])
