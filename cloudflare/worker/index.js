@@ -328,10 +328,12 @@ export class GameRoom extends DurableObject {
         if (state.tricksPlayed >= state.maxTricks) {
           const a = state.hands.length === 4 ? state.tricksWon[0] + state.tricksWon[2] : state.tricksWon[0];
           const b = state.hands.length === 4 ? state.tricksWon[1] + state.tricksWon[3] : state.tricksWon[1];
-          state.handWinner = a > b ? 0 : 1;
+          state.handWinner = a === b ? -1 : (a > b ? 0 : 1);
           state.matchScore = state.matchScore ?? [0, 0];
-          state.matchScore[state.handWinner] = Number(state.matchScore[state.handWinner] ?? 0) + 1;
-          if (state.matchScore[state.handWinner] >= 7) {
+          if (state.handWinner >= 0) {
+            state.matchScore[state.handWinner] = Number(state.matchScore[state.handWinner] ?? 0) + 1;
+          }
+          if (state.handWinner >= 0 && state.matchScore[state.handWinner] >= 7) {
             state.phase = "finished";
             state.winner = state.handWinner;
             state.statsRecorded = false;
