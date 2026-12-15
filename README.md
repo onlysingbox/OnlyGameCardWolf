@@ -47,17 +47,16 @@ Worker با نام `onlywolfcardgame-api` روی Cloudflare مستقر شده ا
 
 این شاخه، نسخه توسعه‌ای زیرساخت آنلاین و رابط دوبعدی است و هنوز نسخه نهایی انتشار محسوب نمی‌شود.
 
-
 ## League system (development foundation)
 
-- Eight league tiers are defined for both online modes: Amateur, Bronze, Silver, Gold, Platinum, Diamond, Expert, Master.
+- Eight tiers are defined for both online modes: Amateur, Bronze, Silver, Gold, Platinum, Diamond, Expert, Master.
 - Five room slots are configured for each league and mode.
-- Amateur is free; paid tiers are catalogued but payment is disabled.
-- The Worker exposes `GET /api/leagues?mode=2` and `GET /api/leagues?mode=4`.
-- Monthly qualification rules are documented in `docs/league-system.md`: top five from each of seven paid leagues in each mode, up to 70 candidates total. Amateur is excluded.
-- Monthly draw payout and cash/crypto rewards are not active. No player-to-player stake or cash balance is implemented.
-- The league catalogue and qualification helper are in `cloudflare/worker/league_rules.js`.
+- Amateur is free. Leagues 2-8 use a fixed access fee only; no match stakes, loser deductions, player transfers, or betting balance.
+- Payment collection is disabled until legal/provider review.
+- Monthly draw candidates are selected from the top five of each paid league in each mode. Amateur is excluded.
+- A draw is blocked until there are at least 70 unique eligible player IDs. If a month closes below 70, candidates carry forward; repeated players count once. The first draw can therefore occur in month three or later.
+- Draw execution and prizes remain disabled pending legal review. The rule helper is in `cloudflare/worker/league_rules.js`.
 
 ## Important implementation status
 
-The league catalogue and rules are now in the development branch, but live league matchmaking, room allocation, server-side player ranking storage, monthly draw execution, multilingual UI, and payment/access entitlement integration are not complete yet. The existing deployed Worker has not yet been redeployed with these latest branch changes. Do not treat the new league endpoint as live until deployment and API tests pass.
+The league catalogue and eligibility/carry-forward helper are in the development branch. Durable storage for player profiles, server-verified match results, rankings and carried candidates; live league matchmaking; multilingual UI; payment/access entitlement integration; and actual draw execution are not complete. The existing deployed Worker has not yet been redeployed with these latest branch changes. Do not treat the new league rules as live until deployment and API tests pass.
