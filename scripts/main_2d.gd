@@ -592,7 +592,7 @@ func _render_game() -> void:
     var trump_text := "بدون حکم"
     if not trump.is_empty():
         trump_text = _suit_label(trump)
-    _label(table_stack, "حکم: %s  |  دست‌های برده‌شده: %s" % [trump_text, str(game.get("tricksWon", []))], 17, GOLD, true)
+    _label(table_stack, "دست %s از ۷  |  امتیاز دست‌ها: %s-%s  |  حکم: %s" % [str(game.get("handNumber", 1)), str(game.get("matchScore", [0, 0])[0]), str(game.get("matchScore", [0, 0])[1]), trump_text], 17, GOLD, true)
     var trick_row := HBoxContainer.new()
     trick_row.alignment = BoxContainer.ALIGNMENT_CENTER
     trick_row.add_theme_constant_override("separation", 14)
@@ -613,6 +613,13 @@ func _render_game() -> void:
             _button(suits, _suit_label(suit), func(): online.choose_trump(suit), suit == "S")
     elif phase == "choose_trump":
         _label(table_stack, "منتظر انتخاب خال توسط حاکم...", 16, MUTED, true)
+    elif phase == "hand_finished":
+        var hand_winner := int(game.get("handWinner", -1))
+        _label(table_stack, "این دست تمام شد؛ برنده: %s" % ("تیم اول" if hand_winner == 0 else "تیم دوم"), 20, GOLD, true)
+        if my_seat == 0:
+            _button(table_stack, "شروع دست بعدی", func(): online.next_hand(), true)
+        else:
+            _label(table_stack, "منتظر شروع دست بعدی توسط سازنده اتاق...", 15, MUTED, true)
     elif phase == "finished":
         var winner := int(game.get("winner", -1))
         _label(table_stack, "مسابقه تمام شد؛ برنده: %s" % ("تیم اول" if winner == 0 else "تیم دوم"), 23, GOLD, true)
