@@ -8,7 +8,7 @@ signal connection_changed(connected: bool)
 signal request_failed(message: String)
 
 # Replace with the workers.dev URL shown after deployment.
-const API_BASE := "https://onlywolfcardgame-api.workers.dev"
+const API_BASE := "https://onlywolfcardgame-api.onlysingbox.workers.dev"
 
 var http: HTTPRequest
 var socket := WebSocketPeer.new()
@@ -19,6 +19,7 @@ var seat := -1
 var display_name := "بازیکن"
 var client_id := ""
 var pending_request := ""
+var was_connected := false
 
 func _ready() -> void:
     http = HTTPRequest.new()
@@ -32,11 +33,15 @@ func _process(_delta: float) -> void:
     if state == WebSocketPeer.STATE_CONNECTING or state == WebSocketPeer.STATE_OPEN:
         socket.poll()
         if socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+            if not was_connected:
+                was_connected = true
+                connection_changed.emit(true)
             while socket.get_available_packet_count() > 0:
                 var parsed = JSON.parse_string(socket.get_packet().get_string_from_utf8())
                 if parsed is Dictionary:
                     server_message.emit(parsed)
-        elif socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+        elif socket.get_ready_state() == WebSocketPeer.STATE_CLOSED and was_connected:
+            was_connected = false
             connection_changed.emit(false)
 
 func _load_client_id() -> void:
