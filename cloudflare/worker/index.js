@@ -177,7 +177,7 @@ export class GameRoom extends DurableObject {
     if (!state) throw new Error("بازی هنوز شروع نشده است.");
 
     if (data.type === "choose_trump") {
-      if (state.phase !== "choose_trump" || seat !== 0) throw new Error("انتخاب حکم مجاز نیست.");
+      if (state.phase !== "choose_trump" || seat !== state.hakemSeat) throw new Error("فقط حاکم می‌تواند حکم را انتخاب کند.");
       if (!["S","H","D","C"].includes(data.suit)) throw new Error("خال حکم نامعتبر است.");
       state.trump = data.suit;
       const extra = state.hands.length === 4 ? 8 : 21;
@@ -258,7 +258,7 @@ export class GameRoom extends DurableObject {
     const players = this._players().map(x => ({ seat: Number(x.seat), displayName: x.display_name, connected: !!x.connected }));
     let game = null;
     if (state) game = { phase: state.phase, hand: state.hands[Number(p.seat)], handCounts: state.hands.map(h => h.length),
-      trump: state.trump, currentPlayer: state.currentPlayer, trick: state.trick,
+      trump: state.trump, hakemSeat: state.hakemSeat, currentPlayer: state.currentPlayer, trick: state.trick,
       tricksWon: state.tricksWon, tricksPlayed: state.tricksPlayed, winner: state.winner };
     this._send(ws, { type: "snapshot", room: { code: r.code, status: r.status, maxPlayers: Number(r.max_players), visibility: r.visibility },
       self: { playerId, seat: Number(p.seat), displayName: p.display_name }, players, game });
