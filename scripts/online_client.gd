@@ -59,7 +59,7 @@ func _load_client_id() -> void:
         cfg.set_value("identity", "client_id", client_id)
         cfg.save("user://online.cfg")
 
-func _get(path: String, action: String) -> void:
+func _request_get(path: String, action: String) -> void:
     if request_in_flight:
         request_failed.emit("درخواست قبلی هنوز تمام نشده است.")
         return
@@ -71,19 +71,19 @@ func _get(path: String, action: String) -> void:
         request_failed.emit("ارتباط با سرور انجام نشد.")
 
 func get_leagues(mode: int = 4) -> void:
-    _get("/api/leagues?mode=%d" % mode, "leagues")
+    _request_get("/api/leagues?mode=%d" % mode, "leagues")
 
 func get_public_rooms(mode: int = 4, league_id: int = 1) -> void:
-    _get("/api/rooms?mode=%d&leagueId=%d" % [mode, league_id], "public_rooms")
+    _request_get("/api/rooms?mode=%d&leagueId=%d" % [mode, league_id], "public_rooms")
 
 func get_leaderboard(mode: int = 4, league_id: int = 1) -> void:
-    _get("/api/leaderboard?mode=%d&leagueId=%d&limit=50" % [mode, league_id], "leaderboard")
+    _request_get("/api/leaderboard?mode=%d&leagueId=%d&limit=50" % [mode, league_id], "leaderboard")
 
 func get_draw_status() -> void:
-    _get("/api/draw/status", "draw_status")
+    _request_get("/api/draw/status", "draw_status")
 
 func get_profile() -> void:
-    _get("/api/profile?clientId=%s" % client_id.uri_encode(), "profile")
+    _request_get("/api/profile?clientId=%s" % client_id.uri_encode(), "profile")
 
 func create_room(player_count: int = 4, visibility: String = "private", name: String = "بازیکن", league_id: int = 1) -> void:
     display_name = name
