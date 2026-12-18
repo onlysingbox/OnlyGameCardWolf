@@ -19,11 +19,6 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 50
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -34,6 +29,25 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y curl unzip
+
+      - name: Download exact repository revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPOSITORY/zipball/$REVISION" \
+            -o /tmp/source.zip
+          mkdir -p /tmp/source
+          unzip -q /tmp/source.zip -d /tmp/source
+          source_dir="$(find /tmp/source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$source_dir"
+          cp -a "$source_dir"/. .
+          rm -rf /tmp/source /tmp/source.zip
 
       - name: Install Godot 4.3
         run: |
