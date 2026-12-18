@@ -1,0 +1,32 @@
+name: Runner diagnostic
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/runner-diagnostic.yml
+  push:
+    branches:
+      - cloudflare-online-foundation
+    paths:
+      - .github/workflows/runner-diagnostic.yml
+
+permissions:
+  contents: read
+
+jobs:
+  runner-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Confirm public GitHub-hosted runner
+        run: |
+          set -eux
+          echo "RUNNER_STARTED"
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $RUNNER_OS"
+          echo "Architecture: $RUNNER_ARCH"
+          node --version
+          npm --version

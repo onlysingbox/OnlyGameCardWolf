@@ -38,7 +38,7 @@ static func _zeroes(n: int) -> Array:
     for _i in range(n): out.append(0)
     return out
 
-static func _sum_combinations(cards: Array[PlayingCard], target: int) -> Array:
+static func _sum_combinations(cards: Array, target: int) -> Array:
     var results: Array = []
     var chosen: Array = []
     _search_sum_combinations(cards, target, 0, 0, chosen, results)
@@ -58,7 +58,7 @@ static func _search_sum_combinations(cards: Array, target: int, start_index: int
         _search_sum_combinations(cards, target, i + 1, current_total + card.rank, chosen, results)
         chosen.pop_back()
 
-static func capture_options(played: PlayingCard, table: Array[PlayingCard]) -> Array:
+static func capture_options(played: PlayingCard, table: Array) -> Array:
     if played.rank == 11:
         var jack_take := []
         for c in table:
